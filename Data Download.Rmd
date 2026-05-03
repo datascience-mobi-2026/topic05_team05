@@ -1,0 +1,120 @@
+---
+title: "TCGA-PAAD: Data Download"
+output: html_document
+date: "2026-05-03"
+---
+
+## Installing the packages via BiocManager
+
+```{r installing_packages, eval=FALSE}
+if (!require("BiocManager", quietly = TRUE))
+  install.packages("BiocManager")
+
+BiocManager::install(c("TCGAbiolinks", "maftools", "SummarizedExperiment", "RTCGAToolbox"))
+```
+
+## Library setup
+
+```{r library_setup}
+library(TCGAbiolinks)
+library(maftools)
+library(SummarizedExperiment)
+library(RTCGAToolbox)
+```
+
+## Project assignment
+
+```{r project_assignment}
+project <- "TCGA-PAAD"
+```
+
+## 1. Somatic Mutations (MAF)
+
+```{r query_maf}
+# Query for Somatic Mutations (Masked Somatic Mutation)
+query_maf <- GDCquery(
+  project = project,
+  data.category = "Simple Nucleotide Variation",
+  access = "open",
+  data.type = "Masked Somatic Mutation",
+  workflow.type = "Aliquot Ensemble Somatic Variant Merging and Masking"
+)
+```
+
+```{r download_maf, eval=FALSE}
+# Download and Prepare MAF data
+GDCdownload(query_maf)
+maf_data <- GDCprepare(query_maf)
+```
+
+## 2. Copy Number Variation (sCNA)
+
+```{r query_cnv}
+# Query for Copy Number Segments (hg38 harmonized)
+query_cnv <- GDCquery(
+  project = project,
+  data.category = "Copy Number Variation",
+  access = "open",
+  data.type = "Masked Copy Number Segment"
+)
+```
+
+```{r download_cnv, eval=FALSE}
+# Download and Prepare CNV data
+GDCdownload(query_cnv)
+cnv_data <- GDCprepare(query_cnv)
+```
+
+### GISTIC results from Broad Firehose
+
+```{r gistic, eval=FALSE}
+lastAnalyseDate <- getFirehoseAnalyzeDates(1)
+
+gistic <- getFirehoseData(
+  dataset = "PAAD",
+  gistic2_Date = lastAnalyseDate,
+  GISTIC = TRUE
+)
+
+# get GISTIC results
+gistic_allbygene <- getData(
+  gistic,
+  type = "GISTIC", 
+  platform = "AllByGene"
+)
+
+gistic_thresholedbygene <- getData(
+  gistic,
+  type = "GISTIC", 
+  platform = "ThresholdedByGene"
+)
+
+# "thresholdedbygene"- provides discrete values (-2 to 2):
+# values: -2 (Deep Del), -1 (Loss), 0 (Diploid), 1 (Gain), 2 (Amp)
+```
+
+## 3. Gene expression (TPM)
+
+```{r query_rna}
+# Query for gene expression
+query <- GDCquery(
+  project = project, 
+  data.category = "Transcriptome Profiling", 
+  data.type = "Gene Expression Quantification", 
+  workflow.type = "STAR - Counts"
+) 
+```
+
+```{r download_rna, eval=FALSE}
+# Download and Prepare TPM data
+GDCdownload(query)
+data_se <- GDCprepare(query)
+
+# Extract TPM assay
+# Rows are genes, columns are patient barcodes
+tpm_matrix <- assay(data_se, "tpm_unstrand")
+
+# Access clinical metadata for the samples
+sample_metadata <- colData(data_se)
+```
+
