@@ -121,6 +121,6 @@ sample_metadata <- colData(data_se)
 ## Saving of the workspace
 
 ```{r save_workspace, eval=FALSE}
-save.image("paad_worksapce.RData")
+save.image("paad_workspace.RData")
 ```
 
