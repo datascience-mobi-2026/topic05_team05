@@ -1,0 +1,173 @@
+---
+title: "DataCleaning"
+output: html_document
+date: "2026-05-09"
+---
+
+## Transponieren von Gene Expression (tpm) um es später mit Clinical (clin) in eine Tabelle zu kombinieren (Vertauschen von Zeilen und Spalten für richtiges Format)
+```{r}
+tpm_df <- as.data.frame(t(tpm_matrix))
+```
+
+## Mutationen (maf) müssen aggregiert werden  (Falls ein Patient >1 Mutation hat, zusammenfügen)
+```{r}
+# Umformation von maf_data in richtiges Format für Aggregation
+library(maftools)
+maf <- read.maf(maf_data)
+
+# Aggregation von maf
+maf_patient <- getSampleSummary(maf)
+
+# Patienten-IDs zu rownames verändern
+rownames(maf_patient) <- maf_patient$Tumor_Sample_Barcode
+
+# ID-Spalte entfernen
+maf_patient$Tumor_Sample_Barcode <- NULL
+```
+
+## Aggregation von genetischen Segmenten (cnv_data) um es einzelnen Patienten zuordnen zu können (na.rm = TRUE heißt ignoriert NA Daten)
+```{r}
+library(dplyr)
+
+# Nimmt Datensatz und ordnet es einem neuen für einen Patienten zu
+cnv_patient <- cnv_data %>%
+  
+  # Gruppiert die Zeilen nach Patient
+  group_by(Sample) %>%
+  
+  # Fasst alles pro Patient zusammen
+  summarise(
+    
+    # Anzahl der Segmente
+    n_segments = n(),
+    
+    # Durchschnittliche Segmentlänge
+    mean_seg_length = mean(End - Start, na.rm = TRUE),
+
+    # Anzahl der Amplifikationen der Segmente
+    n_amp = sum(Segment_Mean > 0.2, na.rm = TRUE),
+
+    # Anzahl der Deletionen der Segmente
+    n_del = sum(Segment_Mean < -0.2, na.rm = TRUE),
+
+    # Anzahl der starken Amplifikationen der Segmente
+    n_high_amp = sum(Segment_Mean > 1, na.rm = TRUE),
+
+    # Anzahl der starken (homozygotische) Deletionen der Segmente
+    n_homdel = sum(Segment_Mean < -1, na.rm = TRUE),
+
+    # Gesamtveränderung der Segmente vom untersuchten Genom
+    cnv_burden = sum(abs(Segment_Mean) * (End - Start), na.rm = TRUE)
+  ) %>%
+  as.data.frame()
+
+# Setzt Namen der Reihen in cnv_patient = Patient
+rownames(cnv_patient) <- cnv_patient$Sample
+cnv_patient$Sample <- NULL
+```
+
+## Transponieren von GISTIC Data (gistic_allbygene) um es später mit Clinical (clin) zu kombinieren
+```{r}
+gistic_df <- as.data.frame(t(gistic_allbygene))
+
+# Problem: Im GISTIC Datensatz wird ein Punkt (.) zur Trennung anstelle von einem Bindestrich (-) wie im Clinical Datensatz verwendet, um dem Problem später vorzubeugen und zum Vergleich, wird nun der Punkt (.) mit einem Bindestrich (-) ersetzt.
+rownames(gistic_df) <- gsub("\\.", "-", rownames(gistic_df))
+```
+
+## Kombinieren von # GISTIC Patienten auf # CNV Patienten
+```{r}
+# Die ersten 3 Spalten von GISTIC sind keine Patienten, müssen dementsprechend aus gistic_df entfernt werden, damit es nur noch Patienten enthält
+gistic_df <- gistic_df[-c(1:3), ]
+
+# Gemeinsame Patienten
+common_patients_cnv_gistic <- intersect(
+  rownames(cnv_patient),
+  rownames(gistic_df)
+)
+
+# Reduktion der beiden Datensätze auf gemeinsame Patienten
+cnv_patient <- cnv_patient[common_patients_cnv_gistic, ]
+gistic_df   <- gistic_df[common_patients_cnv_gistic, ]
+
+# CNV und GISTIC zusammenführen
+combined_cnv_gistic_df <- cbind(
+  cnv_patient[rownames(gistic_df), ],
+  gistic_df
+)
+```
+
+## Kürzen von TPM Patienten und Clinical Patienten auf die gleichen Patienten
+```{r}
+# Patientennamen von TPM und Clin extrahieren
+patients_tpm <- rownames(tpm_df)
+patients_clin <- rownames(clin)
+
+# Gemeinsame Patienten finden
+common_patients_tpm_clin <- intersect(patients_tpm, patients_clin)
+length(common_patients)
+
+# Sicherstellen, dass es die gleiche Reihenfolge der Patienten ist
+tpm_df <- tpm_df[rownames(clin), ]
+```
+
+## Nachdem TPM und Clinical auf die gleichen Patienten gekürzt wurden, werden sie nun kombiniert
+```{r}
+# Kombinieren der beiden Datensätze
+combined_tpm_clin_df <- cbind(clin, tpm_df)
+
+# Alle Patienten dieser Liste nun auf die "Finale Liste der Patienten übertragen"
+master_patients <- rownames(combined_tpm_clin_df)
+```
+
+## Cleanup für combined_cnv_gistic_df
+```{r}
+# Cleanup wo alle Patienten mit mindestens 1. NA wegfallen
+combined_cnv_gistic_clean_everything <- combined_cnv_gistic_df[complete.cases(combined_cnv_gistic_df), ]
+
+# Cleanup wo alle Patienten wo >20% der Daten NA sind wegfallen
+na_fraction <- rowMeans(is.na(combined_cnv_gistic_df))
+combined_cnv_gistic_clean_20percent <- combined_cnv_gistic_df[na_fraction < 0.2, ]
+```
+
+## Cleanup für combined_tpm_clin_df
+```{r}
+# Isolierung von Listen von dem restlichen Datensatz um sie zu nach dem Cleanup wieder hinzuzufügen, da complete.cases nicht mit Listen funktioniert
+list_cols <- sapply(combined_tpm_clin_df, is.list)
+tpm_clin_lists <- combined_tpm_clin_df[, list_cols, drop = FALSE]
+tpm_clin_no_lists <- combined_tpm_clin_df[, !list_cols, drop = FALSE]
+
+# Cleanup wo alle Patienten mit mindestens 1. NA wegfallen
+combined_tpm_clin_clean_everything_no_lists <- tpm_clin_no_lists[complete.cases(tpm_clin_no_lists), ]
+
+# Cleanup wo alle Patienten wo >20% der Daten NA sind wegfallen
+na_fraction <- rowMeans(is.na(tpm_clin_no_lists))
+combined_tpm_clin_clean_20percent_no_lists <- tpm_clin_no_lists[na_fraction < 0.2, ]
+
+## Listen wieder hinzufügen
+# Cleanup wo alles mit 1. NA wegfällt
+tpm_clin_lists_clean_everything <- tpm_clin_lists[rownames(combined_tpm_clin_clean_everything_no_lists), , drop = FALSE]
+
+combined_tpm_clin_clean_everything <- cbind(
+  combined_tpm_clin_clean_everything_no_lists,
+  tpm_clin_lists_clean_everything
+)
+
+# Cleanup wo >20% NA wegfällt
+tpm_clin_lists_clean_20percent <- tpm_clin_lists[rownames(combined_tpm_clin_clean_20percent_no_lists), , drop = FALSE]
+
+combined_tpm_clin_clean_20percent <- cbind(
+  combined_tpm_clin_clean_20percent_no_lists,
+  tpm_clin_lists_clean_20percent
+)
+```
+
+## Cleanup für maf
+```{r}
+# Cleanup wo alle Patienten mit mindestens 1. NA wegfallen
+maf_clean_everything <- maf_patient[complete.cases(maf_patient), ]
+
+# Cleanup wo alle Patienten wo >20% der Daten NA sind wegfallen
+na_fraction <- rowMeans(is.na(maf_patient))
+maf_clean_20percent <- maf_patient[na_fraction < 0.2, ]
+```
+
