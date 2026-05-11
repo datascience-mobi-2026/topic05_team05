@@ -1,0 +1,71 @@
+---
+title: "Group_5_Team_5_Data_Analysis"
+output: html_document
+date: "2026-05-11"
+---
+
+## Wie häufig kommen Gene von Interesse in Patienten vor?
+```{r}
+# Definiert eine Funktion, die einen Dataframe, die Spalte paper_Mutated.SMGs und die darin vorkommenden Gene von Interesse als Input nimmt.
+extract_SMG_mutations <- function(df,
+                                  column = "paper_Mutated.SMGs",
+                                  genes = c("KRAS", "TP53", "CDKN2A", "SMAD4")) {
+  
+  
+  # Spalte paper_Mutated.SMGs als Vektor extrahieren
+  smg_col <- df[[column]]
+  
+  # Kommagetrennte Gene splitten, so dass die Gene of Interest alleine dastehen
+  smg_list <- strsplit(smg_col, ",\\s*")
+  
+  # Für jedes Gen erzeugt es eine neue Spalte die x_mut heißt und prüft pro Patient was für gene in diesem sind. Wenn NA = wird NA zurückgegeben, wenn TRUE = wird hinzugefügt, wenn FALSE = wird nicht hinzugefügt
+  for (g in genes) {
+    df[[paste0(g, "_mut")]] <- sapply(smg_list, function(x) {
+      if (all(is.na(x))) {
+        return(NA)        # Patient hat keine Info
+      } else {
+        return(g %in% x)  # TRUE oder FALSE
+      }
+    })
+  }
+  # Gibt den data frame zurück
+  return(df)
+}
+```
+
+```{r}
+# Fügt in die alte Version 4 neue Spalten mit x_mut ein für die 4 Gene
+combined_tpm_clin_clean_20percent <- extract_SMG_mutations(
+  combined_tpm_clin_clean_20percent
+)
+```
+
+```{r}
+# Funktion die alle Spalten findet die auf _mut enden
+mutation_percentages <- function(df, suffix = "_mut") {
+  
+  # Sucht alle Spalten die auf _mut enden
+  mut_cols <- grep(paste0(suffix, "$"), colnames(df), value = TRUE)
+  
+  # Für jede Spalte Prozent mutiert berechnen
+  perc <- sapply(mut_cols, function(col) {
+    x <- df[[col]]
+    mean(x == TRUE, na.rm = TRUE) * 100
+  })
+  
+  # Erstellt ein Dataframe mit den Genen, wobei _mut enfernt wurde aus dem Namen und der Berechneten Prozentzahl
+  result <- data.frame(
+    Gene = gsub(suffix, "", mut_cols),
+    Percent_Mutated = round(perc, 2)
+  )
+  # Gibt die Tabelle zurück
+  return(result)
+}
+
+```
+
+```{r}
+# Führt die Funktion auf den Datensatz aus und gibt uns unseren Daten
+mutation_percentages(combined_tpm_clin_clean_20percent)
+```
+
