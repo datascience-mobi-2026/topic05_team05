@@ -24,4 +24,8 @@ graph TD
     Main --- Oncoprint[feature/oncoprint]
     Data --- Fix[fix/bug-identifier]
     Main --- Cleaning[feature/data-cleaning]
-
+    Data --- 1[Sub branch 1: Mutation Landscape]
+    Data --- 2[Sub branch 2: Copy Number Aberrations]
+    Data --- 3[Sub branch 3: Unsupervised Subtyping]
+    Data --- 4[Sub branch 4: DNA-RNA Integration]
+    Data --- 5[Sub branch 5:Advanced Multi-Omics]
