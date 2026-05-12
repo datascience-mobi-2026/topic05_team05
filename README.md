@@ -16,6 +16,13 @@ In order to obtain a clear history we use the following standardised format:
 - Please use the respective branches (feature/...)!
 - The `main` branch is only used for final versions.
 
+## 📋 Task Management & Workflow
+We use **GitHub Issues** to organize our collaboration. We operate based on defined roles where tasks are dynamically allocated and tracked.
+
+*   **Role-Based Responsibility:** Tasks are created as Issues and assigned to the person responsible for the certain area
+*   **Tracking:** Each team member is responsible for checking off their individuel tasks up on conpletion.
+
+
 ## 🗺 Project Roadmap & Branch Logic
 ```mermaid
 graph TD
