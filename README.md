@@ -23,6 +23,6 @@ graph TD
     Main --- Data[feature/statistical-analysis]
     Data --- SNV[feature/data-analysis/snv]
     Main --- Oncoprint[feature/oncoprint]
-    Main --- Fix[fix/bug-identifier]
+    Data --- Fix[fix/bug-identifier]
     Main --- Cleaning[feature/data-cleaning]
 
