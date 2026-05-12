@@ -21,7 +21,7 @@ In order to obtain a clear history we use the following standardised format:
 graph TD
     Main[main branch] --- Docs[docs/proposal]
     Main --- Data[feature/data-analysis]
-    Data --- SNV[feature/data-analysis/snv]
-    Data --- Stats[feature/data-analysis/stats]
-    SNV --- Fix[fix/bug-identifier]
+    Main --- SNV[feature/data-analysis/snv]
+    Main --- Stats[feature/data-analysis/stats]
+    Main --- Fix[fix/bug-identifier]
 
