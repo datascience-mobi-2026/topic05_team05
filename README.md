@@ -21,7 +21,6 @@ In order to obtain a clear history we use the following standardised format:
 graph TD
     Main[main branch] --- Docs[docs/literature-and-proposal]
     Main --- Data[feature/statistical-analysis]
-    Data --- SNV[feature/data-analysis/snv]
     Main --- Oncoprint[feature/oncoprint]
     Data --- Fix[fix/bug-identifier]
     Main --- Cleaning[feature/data-cleaning]
