@@ -1,18 +1,17 @@
 # Team Pancreatic Adenocarcinoma 
 
 ## 📝 Syntax for Data commits (summaries)
-Damit unsere Historie sauber bleibt, nutzen wir folgendes Format:
+In order to obtain a clear history we use the following standardised format:
+**Type(scope/sub-scope): Description (english imperative)**
 
-**Typ(Bereich/Unterbereich): Beschreibung (english imperativ)**
+* **feature(data-analysis):** For modified code.
+* **feature(data-analysis/snv):** For modified sub-fields or tests.
+* **feature(data-analysis/snv/k-means):** For modified sub-fields or tests.
+* **docs(proposal):** For everything related to the text/PDF.
 
-* **feature(data-analysis):** Für bearbeiteten code.
-* **feature(data-analysis/snv):** Für bearbeitete Teilgebiete oder Tests
-* **feature(data-analysis/snv/k-means):** Für bearbeitete Teilgebiete oder Tests 
-* **docs(proposal):** Für alles, was mit dem Text/PDF zu tun hat.
+## 🛠 Source code correction
+* **fix(scope): Short description of the fixed error**
 
-## 🛠 Bei Korrektur von Quelltext
-* **fix(Bereich): Kurze Beschreibung des behobenen Fehlers**
-
-## 🌿 Aktuelle Struktur
-- Nutzt bitte die jeweiligen Branches (feature/...)!
-- Der `main`-Branch wird nur für finale Versionen genutzt.
+## 🌿 Current structure
+- Please use the respective branches (feature/...)!
+- The `main` branch is only used for final versions.
