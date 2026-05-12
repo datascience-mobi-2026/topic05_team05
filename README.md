@@ -2,7 +2,7 @@
 
 ## Gist
 In order to exchange small code fragments we use Gist
-<script src="https://gist.github.com/Trisco05/fc2155aa1a21b6ab1b5b51e082998258.js"></script>
+https://gist.github.com/Trisco05/fc2155aa1a21b6ab1b5b51e082998258.js
 
 ## 📝 Syntax for Data commits (summaries)
 In order to obtain a clear history we use the following standardised format:
