@@ -22,6 +22,6 @@ graph TD
     Main[main branch] --- Docs[docs/proposal]
     Main --- Data[feature/data-analysis]
     Data --- SNV[feature/data-analysis/snv]
-    Main --- Stats[feature/data-analysis/stats]
+    Main --- Oncoprint[feature/oncoprint]
     Main --- Fix[fix/bug-identifier]
 
