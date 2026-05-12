@@ -1,4 +1,4 @@
-# topic05_team05
+# Team PAAD Pancreatic Adenocarcinoma 
 
 ## 📝 Syntax for Data commits (summaries)
 Damit unsere Historie sauber bleibt, nutzen wir folgendes Format:
@@ -7,9 +7,11 @@ Damit unsere Historie sauber bleibt, nutzen wir folgendes Format:
 
 * **feature(data-analysis):** Für bearbeiteten code.
 * **feature(data-analysis/snv):** Für bearbeitete Teilgebiete oder Tests
-* **feature(data-analysis/benjamini-hochberg):** Für bearbeitete Teilgebiete oder Tests 
+* **feature(data-analysis/snv/k-means):** Für bearbeitete Teilgebiete oder Tests 
 * **docs(proposal):** Für alles, was mit dem Text/PDF zu tun hat.
-* **feature(oncoprint):** Für neue Funktionen im OncoPrint-Code.
+
+# Bei Korrektur von Quelltext
+* **fix(Bereich): Kurze Beschreibung des behobenen Fehlers**
 
 * Bei der Beschreibung gibt es keine vorgegebene Syntax
 
