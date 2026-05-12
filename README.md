@@ -3,7 +3,7 @@
 ## Syntax for Data commits (summaries)
 Damit unsere Historie sauber bleibt, nutzen wir folgendes Format:
 
-**Typ(Bereich/Unterbereich): Beschreibung**
+**Typ(Bereich/Unterbereich): Beschreibung (english imperativ)**
 
 * **feature(data-analysis):** Für bearbeiteten code.
 * **feature(data-analysis/snv):** Für bearbeitete Teilgebiete oder Tests
