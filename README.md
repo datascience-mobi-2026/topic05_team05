@@ -1,4 +1,4 @@
-# Team PAAD Pancreatic Adenocarcinoma 
+# Team Pancreatic Adenocarcinoma 
 
 ## 📝 Syntax for Data commits (summaries)
 Damit unsere Historie sauber bleibt, nutzen wir folgendes Format:
