@@ -1,6 +1,6 @@
 # topic05_team05
 
-## Syntax for Data commits (summaries)
+## 📝 Syntax for Data commits (summaries)
 Damit unsere Historie sauber bleibt, nutzen wir folgendes Format:
 
 **Typ(Bereich/Unterbereich): Beschreibung (english imperativ)**
