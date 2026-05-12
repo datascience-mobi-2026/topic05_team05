@@ -13,8 +13,6 @@ Damit unsere Historie sauber bleibt, nutzen wir folgendes Format:
 ## Bei Korrektur von Quelltext
 * **fix(Bereich): Kurze Beschreibung des behobenen Fehlers**
 
-* Bei der Beschreibung gibt es keine vorgegebene Syntax
-
 ## 🛠 Aktuelle Struktur
 - Nutzt bitte die jeweiligen Branches (feature/...)!
 - Der `main`-Branch wird nur für finale Versionen genutzt.
