@@ -19,9 +19,10 @@ In order to obtain a clear history we use the following standardised format:
 ## 🗺 Project Roadmap & Branch Logic
 ```mermaid
 graph TD
-    Main[main branch] --- Docs[docs/proposal]
-    Main --- Data[feature/data-analysis]
+    Main[main branch] --- Docs[docs/literature-and-proposal]
+    Main --- Data[feature/statistical-analysis]
     Data --- SNV[feature/data-analysis/snv]
     Main --- Oncoprint[feature/oncoprint]
     Main --- Fix[fix/bug-identifier]
+    Main --- Cleaning[feature/data-cleaning]
 
