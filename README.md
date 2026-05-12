@@ -16,7 +16,7 @@ In order to obtain a clear history we use the following standardised format:
 - Please use the respective branches (feature/...)!
 - The `main` branch is only used for final versions.
 
-  ### 🗺 Project Roadmap & Branch Logic
+## 🗺 Project Roadmap & Branch Logic
 ```mermaid
 graph TD
     Main[main branch] --> Docs[docs/proposal]
