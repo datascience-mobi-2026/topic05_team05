@@ -34,6 +34,19 @@ extract_SMG_mutations <- function(df,
 ```
 
 ```{r}
+# Gibt mir die Anzahl der NAs in der Spalte
+count_NAs_in_column <- function(df, column) {
+  
+  # Anzahl der NAs zählen
+  sum(is.na(df[[column]]))
+}
+
+# Applied die funktion und gibt die Anzahl an NAs wieder
+count_NAs_in_column(combined_tpm_clin_clean_20percent, "paper_Mutated.SMGs")
+```
+
+
+```{r}
 # Fügt in die alte Version 4 neue Spalten mit x_mut ein für die 4 Gene
 combined_tpm_clin_clean_20percent <- extract_SMG_mutations(
   combined_tpm_clin_clean_20percent
