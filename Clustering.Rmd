@@ -1,0 +1,278 @@
+---
+title: "Clustering"
+authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+output: html_document
+date: "2026-05-24"
+---
+
+## 1. Log2-Transformation
+
+Raw TPM values follow a strongly right-skewed distribution, meaning that highly expressed genes would dominate distance calculations and thereby distorting clustering results. Log2-transformation compresses this scale, making gene expression values more comparable across genes and approximating a normal distribution. Since log2(0) equals negative infinity, we also have to use log2(TPM + 1).
+
+```{r, distribution_comparison}
+# 1. Log2-transformation
+log2_tpm <- log2(tpm_matrix + 1)
+
+# 2. Converting matrices into vectors and removing zero values (focus on expressed genes and avoid a dominant zero bar)
+raw_values <- as.vector(tpm_matrix)
+raw_values <- raw_values[raw_values > 0]
+
+log2_values <- as.vector(log2_tpm)
+log2_values <- log2_values[log2_values > 0]
+
+# 3. Drawing a random sample (1000 values are representative for better visualization)
+set.seed(42) # for reproducibility
+sample_raw <- sample(raw_values, 1000)
+sample_log2 <- sample(log2_values, 1000)
+
+# 4. Plotting the histogramms for comparison of the distributions
+hist(sample_raw,
+     main = "Raw TPM values",
+     xlab = "TPM",
+     col = "lightskyblue",
+     breaks = 200,
+     xlim = c(0, 100)) # limit x-axis to exclude extreme outliers
+
+hist(sample_log2,
+     main = "Log2-tranformed TPM values",
+     xlab = "log2(TPM + 1)",
+     col = "lightskyblue",
+     breaks = 200)
+```
+## 2. Highly Variable Genes (HVGs)
+
+Most genes have near-zero variance across patients and therefore only contribute noise to clustering. This is why we select informative genes first namely HVGs.
+
+```{r selecting_HVGs}
+# 1. Calculating the variance per gene (row)
+gene_variance <- apply(log2_tpm, 1, var)
+
+# 2. Selecting the most variable genes (500, 1000, 2000)
+top_genes_500 <- names(sort(gene_variance, decreasing = TRUE))[1:500]
+top_genes_1000 <- names(sort(gene_variance, decreasing = TRUE))[1:1000]
+top_genes_2000 <- names(sort(gene_variance, decreasing = TRUE))[1:2000]
+
+# 3. Filtering the matrix for most variable genes (500, 1000, 2000)
+log2_tpm_500 <- log2_tpm[top_genes_500, ]
+log2_tpm_1000 <- log2_tpm[top_genes_1000, ]
+log2_tpm_2000 <- log2_tpm[top_genes_2000, ]
+
+# 4. Checking the dimensions
+dim(log2_tpm_500)
+dim(log2_tpm_1000)
+dim(log2_tpm_2000)
+```
+## 3. Z-score scaling
+
+To put all genes on the same scale, we apply Z-score scaling to each gene. Without scaling, genes with high absolute expression values would dominate distance calculations during clustering. Z-score scaling transforms each gene to have a mean of 0 and a standard deviation of 1, ensuring that all genes contribute equally to the clustering.
+
+```{r Z_score_scaling}
+# 1. Defining the Z-score function (subtract the mean and divide by the standard deviation)
+zscore <- function(x) {
+  (x - mean(x, na.rm = TRUE)) / sd(x, na.rm = TRUE)
+}
+
+# 2. Applying the function per gene (row)
+log2_tpm_500_scaled <- t(apply(log2_tpm_500, 1, zscore))
+log2_tpm_1000_scaled <- t(apply(log2_tpm_1000, 1, zscore))
+log2_tpm_2000_scaled <- t(apply(log2_tpm_2000, 1, zscore))
+# Since apply() automatically transposes the matrix, we have to apply t() to transpose it back again (we want dimension: genes x patients)
+
+# 3. Checking the Z-score scaling (expectation: mean = 0, sd = 1)
+mean(log2_tpm_500_scaled[1, ])
+mean(log2_tpm_1000_scaled[1, ])
+mean(log2_tpm_2000_scaled[1, ])
+sd(log2_tpm_500_scaled[1, ])
+sd(log2_tpm_1000_scaled[1, ])
+sd(log2_tpm_2000_scaled[1, ])
+```
+## 4. Computing pairwise correlations
+
+To explore whether gene expression data reflects known PAAD subtypes, we compute patient-patient Pearson correlation matrices based on the scaled expression matrices and visualize them as heatmaps. Rows and columns both represent patients, annotated with known TCGA-PAAD subtype classifications (Collisson *et al.*, 2011; Moffitt *et al.*, 2015; Bailey *et al.* 2016). Red blocks indicate groups of patients with similar expression profiles, blue regions indicate dissimilarity. We repeat this for 500, 1000, and 2000 HVGs to see whether the subtype structure becomes clearer with more genes and which classification best reflects the clustering.
+
+```{r pairwise_correlations}
+# 1. Installing the pheatmap library
+library(pheatmap)
+
+# 2. Creating a function that generates a heatmap for a given matrix and annotation
+# scaled_matrix  = z-score scaled expression matrix
+# annotation_col = subtype label for each patient
+# title          = title of the heatmap
+plot_correlation_heatmap <- function(scaled_matrix, annotation_col, title) {
+  similarities <- cor(scaled_matrix) # Pearson patient-patient correlation matrix
+  annotation <- data.frame(Subtype = as.factor(annotation_col)) # color is assigned to each subtype
+  rownames(annotation) <- colnames(similarities) # match patient IDs (which subtype label belongs to which patient)
+  pheatmap(similarities,
+           show_rownames = FALSE, # hides patient IDs
+           show_colnames = FALSE,
+           annotation_col = annotation, # adds subtype color bar
+           annotation_row = annotation,
+           main = title)
+}
+
+# 3. Preparing the subtype annotations
+moffitt <- sample_metadata@listData$`paper_mRNA Moffitt clusters (All 150 Samples) 1basal  2classical` # extracts subtype labels from the sample_metadata
+moffitt_named <- sapply(moffitt, function(x) {
+  if (is.na(x)) return(NA)
+  if (x == 1) return("Basal")
+  else if (x == 2) return("Classical")
+  else return(NA)
+}) # returns the acutal names of the subtypes rather than the corresponding numbers
+
+collisson <- sample_metadata@listData$`paper_mRNA Collisson clusters (All 150 Samples) 1classical 2exocrine 3QM`
+collisson_named <- sapply(collisson, function(x) {
+  if (is.na(x)) return(NA)
+  if (x == 1) return("Classical")
+  else if (x == 2) return("Exocrine")
+  else if (x == 3) return("QM")
+  else return(NA)
+})
+
+bailey <- sample_metadata@listData$`paper_mRNA Bailey Clusters (All 150 Samples) 1squamous 2immunogenic 3progenitor 4ADEX`
+bailey_named <- sapply(bailey, function(x) {
+  if (is.na(x)) return(NA)
+  if (x == 1) return("Squamous")
+  else if (x == 2) return("Immunogenic")
+  else if (x == 3) return("Progenitor")
+  else if (x == 4) return("ADEX")
+  else return(NA)
+})
+
+# 4. Plotting the heatmaps
+# For 500 most variable genes
+plot_correlation_heatmap(log2_tpm_500_scaled, moffitt_named, "500 most variable genes - Moffitt")
+plot_correlation_heatmap(log2_tpm_500_scaled, collisson_named, "500 most variable genes - Collisson")
+plot_correlation_heatmap(log2_tpm_500_scaled, bailey_named, "500 most variable genes - Bailey")
+
+# For 1000 most variable genes
+plot_correlation_heatmap(log2_tpm_1000_scaled, moffitt_named, "1000 most variable genes - Moffitt")
+plot_correlation_heatmap(log2_tpm_1000_scaled, collisson_named, "1000 most variable genes - Collisson")
+plot_correlation_heatmap(log2_tpm_1000_scaled, bailey_named, "1000 most variable genes - Bailey")
+
+# For 2000 most variable genes
+plot_correlation_heatmap(log2_tpm_2000_scaled, moffitt_named, "2000 most variable genes - Moffitt")
+plot_correlation_heatmap(log2_tpm_2000_scaled, collisson_named, "2000 most variable genes - Collisson")
+plot_correlation_heatmap(log2_tpm_2000_scaled, bailey_named, "2000 most variable genes - Bailey")
+```
+## 5. Applying k-means clustering
+
+The heatmaps suggest a clear subtype structure in the expression data, particularly with the Moffitt classification using 2000 HVGs. To assign patients to clusters, we now apply k-means clustering and evaluate whether the resulting groups correspond to the known PAAD subtypes.
+
+```{r kmeans_clustering}
+# 1. Clustering for different HVGs
+set.seed(42)
+
+# 500 HVGs
+kmeans_500_k2 <- kmeans(t(log2_tpm_500_scaled),  centers = 2, nstart = 25)
+kmeans_500_k3 <- kmeans(t(log2_tpm_500_scaled),  centers = 3, nstart = 25)
+kmeans_500_k4 <- kmeans(t(log2_tpm_500_scaled),  centers = 4, nstart = 25)
+
+# 1000 HVGs
+kmeans_1000_k2 <- kmeans(t(log2_tpm_1000_scaled), centers = 2, nstart = 25)
+kmeans_1000_k3 <- kmeans(t(log2_tpm_1000_scaled), centers = 3, nstart = 25)
+kmeans_1000_k4 <- kmeans(t(log2_tpm_1000_scaled), centers = 4, nstart = 25)
+
+# 2000 HVGs
+kmeans_2000_k2 <- kmeans(t(log2_tpm_2000_scaled), centers = 2, nstart = 25)
+kmeans_2000_k3 <- kmeans(t(log2_tpm_2000_scaled), centers = 3, nstart = 25)
+kmeans_2000_k4 <- kmeans(t(log2_tpm_2000_scaled), centers = 4, nstart = 25)
+
+# 2. Checking how many patients are in each cluster
+table(kmeans_500_k2$cluster)
+table(kmeans_500_k3$cluster)
+table(kmeans_500_k4$cluster)
+table(kmeans_1000_k2$cluster)
+table(kmeans_1000_k3$cluster)
+table(kmeans_1000_k4$cluster)
+table(kmeans_2000_k2$cluster)
+table(kmeans_2000_k3$cluster)
+table(kmeans_2000_k4$cluster)
+```
+
+```{r elbow_method}
+# 3. Optimal number of clusters - elbow method
+wss_500 <- sapply(1:10, function(k) {
+  set.seed(42)
+  kmeans(t(log2_tpm_500_scaled), centers = k, nstart = 25)$tot.withinss
+})
+
+plot(1:10, wss_500,
+     type = "b",        
+     pch = 19,          
+     xlab = "Number of clusters k",
+     ylab = "Total within-cluster sum of squares",
+     main = "Elbow Plot - 500 HVGs")
+
+wss_1000 <- sapply(1:10, function(k) {
+  set.seed(42)
+  kmeans(t(log2_tpm_1000_scaled), centers = k, nstart = 25)$tot.withinss
+})
+
+plot(1:10, wss_1000,
+     type = "b",        
+     pch = 19,          
+     xlab = "Number of clusters k",
+     ylab = "Total within-cluster sum of squares",
+     main = "Elbow Plot - 1000 HVGs")
+
+wss_2000 <- sapply(1:10, function(k) {
+  set.seed(42)
+  kmeans(t(log2_tpm_2000_scaled), centers = k, nstart = 25)$tot.withinss
+})
+
+plot(1:10, wss_2000,
+     type = "b",        
+     pch = 19,          
+     xlab = "Number of clusters k",
+     ylab = "Total within-cluster sum of squares",
+     main = "Elbow Plot - 500 HVGs")
+```
+
+```{r silhouette_method}
+# 4. Optimal number of clusters - silhouette method
+D_500 <- dist(t(log2_tpm_500_scaled))
+D_1000 <- dist(t(log2_tpm_1000_scaled))
+D_2000 <- dist(t(log2_tpm_2000_scaled))
+
+library(cluster)
+
+sil_500 <- sapply(2:10, function(k) {
+  set.seed(42)
+  km <- kmeans(t(log2_tpm_500_scaled), centers = k, nstart = 25)
+  mean(silhouette(km$cluster, D_500)[, 3])
+})
+
+sil_1000 <- sapply(2:10, function(k) {
+  set.seed(42)
+  km <- kmeans(t(log2_tpm_1000_scaled), centers = k, nstart = 25)
+  mean(silhouette(km$cluster, D_1000)[, 3])
+})
+
+sil_2000 <- sapply(2:10, function(k) {
+  set.seed(42)
+  km <- kmeans(t(log2_tpm_2000_scaled), centers = k, nstart = 25)
+  mean(silhouette(km$cluster, D_2000)[, 3])
+})
+
+plot(2:10, sil_500,
+     type = "b",
+     pch = 19,
+     xlab = "Number of clusters k",
+     ylab = "Average silhouette width",
+     main = "Silhouette - 500 HVGs")
+
+plot(2:10, sil_1000,
+     type = "b",
+     pch = 19,
+     xlab = "Number of clusters k",
+     ylab = "Average silhouette width",
+     main = "Silhouette - 1000 HVGs")
+
+plot(2:10, sil_2000,
+     type = "b",
+     pch = 19,
+     xlab = "Number of clusters k",
+     ylab = "Average silhouette width",
+     main = "Silhouette - 2000 HVGs")
+```
+
