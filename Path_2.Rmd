@@ -1,0 +1,158 @@
+
+#Path 2 - sCNA Analysis 
+What are the recurrent somatic copy number aberrations in PAAD,
+how do they relate to the known driver genes, 
+how can they be visualised alongside the SNV data
+
+
+#2.1 Interpreting the Gistic Output 
+
+```{r}
+#Used: gistic_thresholdbygene and gistic_allbygene
+#Extraction of the matrices, again. gistic_threasholded by gene will be our main object for majority of path 2. This title is chosen to allow less typing.
+
+gistic_allbygene <- getData(gistic, type = "GISTIC", platform = "AllByGene")
+gistic_thresholded <- getData(gistic, type = "GISTIC", platform = "ThresholdedByGene")
+```
+
+#overall look at the matrix structure 
+```{r}
+colnames(gistic_thresholded)[1:6]
+```
+
+```{r}
+head(rownames(gistic_thresholded))
+```
+
+```{r}
+gistic_thresholded[1:5, 1:5]
+```
+
+```{r}
+#This counts how often which gistic output appears (-2,-1,0,1,2)
+table(unlist(gistic_thresholded))
+```
+
+```{r}
+#Checks for missing values - not expected, but as a fail safe.
+sum(is.na(gistic_thresholded))
+```
+```{r}
+#Those are our main genes, our drivers (KRAS, TP53, SMAD4D, CDKN2A) and two additional ones(MYC and GATA, known specific CNA-drivers)
+#here, we look at the first 10 patienst just to be able to see how the output looks like 
+key_genes <- c("KRAS", "TP53", "CDKN2A", "SMAD4", "MYC", "GATA6")
+gistic_thresholded[key_genes, 1:10]
+```
+```{r}
+#now we look at the whole data and the distribution per key gene
+for (gene in key_genes) {
+  cat("\n", gene, ":\n")
+  print(table(gistic_thresholded[gene, ]))}
+```
+```{r}
+#global summary 
+
+#function asks: any value in this row not equal to 0? if TRUE, at least one patient has a non-diploid score for that gene. 
+# = how many genes are affected 
+altered_genes <- sum(apply(gistic_thresholded, 1, function(x) any(x != 0)))
+cat("Genes altered in at least one patient:", altered_genes, "\n")
+
+#Measuring how unstable PAAD is in regards to Copy number low output means CNA events are sparse and focal while high output indicates a heavily disrupted genome across many genes and patients. 
+# = gene-patient combination
+total_cells <- nrow(gistic_thresholded) * ncol(gistic_thresholded)
+altered_cells <- sum(gistic_thresholded != 0)
+cat("Fraction of matrix altered:", round(altered_cells / total_cells, 3), "\n")
+```
+
+#2.2 Genome wide landscape - recurrent sCNA aberrations 
+#frequency of loss/gain for each genomic region
+
+```{r}
+#calculation of gain and loss frequency per gene 
+freq_gain <- apply(gistic_thresholded, 1, function(x) sum(x >= 1) / length(x))
+
+freq_loss <- apply(gistic_thresholded, 1, function(x) sum(x <= -1) / length(x))
+```
+
+
+```{r}
+#combination into one summary data frame 
+cna_freq <- data.frame(
+  gene = rownames(gistic_thresholded),
+  freq_gain = freq_gain,
+  freq_loss = freq_loss
+)
+
+head(cna_freq)
+```
+
+```{r}
+#check for most frequently altered genes
+# Top 10 most frequently gained/lost genes
+head(cna_freq[order(cna_freq$freq_gain, decreasing = TRUE), ], 10)
+
+head(cna_freq[order(cna_freq$freq_loss, decreasing = TRUE), ], 10)
+```
+
+```{r}
+#here we take a look at our key genes 
+#the results are consistent with published PAAD literature 
+cna_freq[key_genes, ]
+```
+
+```{r}
+#visualization in a landscape plot 
+#loss is made negative so it plots below the midline (abline)
+plot(freq_gain,
+     type = "l",
+     col = "red",
+     ylim = c(-1, 1),
+     xlab = "Genes (genomic order)",
+     ylab = "Fraction of patients",
+     main = "PAAD Genome-Wide CNA Landscape",
+     xaxt = "n")
+
+lines(-freq_loss, col = "blue")
+
+abline(h = 0, col = "black", lwd = 1)
+
+legend("topright",
+       legend = c("Gain", "Loss"),
+       col = c("red", "blue"),
+       lty = 1)
+
+
+#we still focus on our key genes
+key_genes <- c("KRAS", "TP53", "CDKN2A", "SMAD4", "MYC", "GATA6")
+
+#positions in matrix
+key_positions <- match(key_genes, rownames(gistic_thresholded))
+
+# Add vertical lines at those positions
+abline(v = key_positions, col = "black", lty = 2)
+
+# Add gene name labels
+text(x = key_positions,
+     y = 0.85,
+     labels = key_genes,
+     srt = 90,
+     cex = 0.7,
+     col = "black")
+```
+
+```{r}
+
+```
+````{r}
+# Check key_positions first
+key_positions
+key_genes %in% rownames(gistic_thresholded)
+````
+
+
+
+
+
+
+
+,,
