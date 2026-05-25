@@ -171,3 +171,58 @@ na_fraction <- rowMeans(is.na(maf_patient))
 maf_clean_20percent <- maf_patient[na_fraction < 0.2, ]
 ```
 
+## MAF auf 12 Zeichen kürzen
+```{r}
+library(dplyr)
+
+# Original: Tumor_Sample_Barcode (z.B. TCGA-AB-1234-01A-11D-5678-08)
+maf_patient$Patient_ID <- substr(rownames(maf_patient), 1, 12)
+
+# If multiple aliquots of each patient exists --> aggregate
+maf_patient_agg <- maf_patient %>%
+  group_by(Patient_ID) %>%
+  summarise(
+    across(where(is.numeric), ~ sum(.x, na.rm = TRUE)),
+    across(!where(is.numeric), ~ first(.x))
+  ) %>%
+  as.data.frame()
+
+# Patient_ID as rownames
+rownames(maf_patient_agg) <- maf_patient_agg$Patient_ID
+maf_patient_agg$Patient_ID <- NULL
+```
+
+## Shorten GISTIC IDs to 12 letters
+```{r}
+gistic_df$Patient_ID <- substr(rownames(gistic_df), 1, 12)
+
+# New rownames
+rownames(gistic_df) <- gistic_df$Patient_ID
+gistic_df$Patient_ID <- NULL
+
+```
+
+## Find new patients
+```{r}
+common_patients_maf_gistic <- intersect(
+  rownames(maf_patient_agg),
+  rownames(gistic_df)
+)
+
+length(common_patients_maf_gistic)
+```
+
+## Reduce both data sets to the same patients
+```{r}
+maf_patient_agg <- maf_patient_agg[common_patients_maf_gistic, ]
+gistic_df       <- gistic_df[common_patients_maf_gistic, ]
+```
+
+## Combine MAF and Gistic
+```{r}
+combined_maf_gistic_df <- cbind(
+  maf_patient_agg[rownames(gistic_df), ],
+  gistic_df
+)
+```
+
