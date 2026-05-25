@@ -1,0 +1,99 @@
+---
+title: "1.2 Recurrent SNV Aberrations"
+output: html_document
+date: "2026-05-12"
+---
+
+# Which genes are recurrently mutated in PAAD, and how do we define 'recurrent'?
+```{r}
+# Lädt library(dplyr) für vereinfachung
+library(dplyr)
+
+# Nimmt den Datensatz aus dem MAF-Objekt
+df <- maf@data
+
+# Zähle, in wie vielen Patienten jedes Gen mutiert ist, distinct() differenziert zwischen den Patienten
+gene_counts <- df %>%
+  distinct(Tumor_Sample_Barcode, Hugo_Symbol) %>%
+
+# Zählt, in wie vielen Patienten das Gen mutiert ist
+  group_by(Hugo_Symbol) %>%
+  summarise(n_patients_mutated = n(), .groups = "drop")
+  
+# Gesamtzahl der Patienten bestimmen
+total_patients <- length(unique(df$Tumor_Sample_Barcode))
+
+# Frequenz berechnen (in Prozent)
+gene_counts$frequency_percent <- (gene_counts$n_patients_mutated / total_patients) * 100
+
+# Klassifikation: recurrent vs. not recurrent
+gene_counts$recurrent_status <- ifelse(
+  gene_counts$frequency_percent > 10,
+  "recurrent",
+  "not recurrent"
+)
+
+# Sortiert die Tabelle mit der Frequenz absteigend (höchster Wert oben)
+gene_counts_sorted <- gene_counts %>%
+  arrange(desc(frequency_percent))
+```
+
+## Mutation-types per gene
+```{r}
+# Define biologically meaningful mutation classes
+lof_mutations <- c("Nonsense_Mutation", "Frame_Shift_Del", "Frame_Shift_Ins", "Splice_Site")
+missense_mutations <- c("Missense_Mutation")
+
+# Count mutation types per gene (unique patients only)
+gene_mutation_types <- df %>%
+  distinct(Tumor_Sample_Barcode, Hugo_Symbol, Variant_Classification) %>% 
+  mutate(mut_class = case_when(
+    Variant_Classification %in% missense_mutations ~ "missense",
+    Variant_Classification %in% lof_mutations ~ "truncating",
+    TRUE ~ "other"
+  )) %>%
+  group_by(Hugo_Symbol, mut_class) %>%
+  summarise(n_patients = n(), .groups = "drop") %>%
+  tidyr::pivot_wider(
+    names_from = mut_class,
+    values_from = n_patients,
+    values_fill = 0
+  )
+
+# Combine mutation-type profile with your frequency table
+gene_profile <- gene_counts_sorted %>%
+  left_join(gene_mutation_types, by = "Hugo_Symbol") %>%
+  arrange(desc(frequency_percent))
+```
+
+
+# Macht den Bar Plot zu der Data
+```{r}
+## Visualise the top recurrently mutated genes as a bar chart
+
+# Lädt ggplot2 für Visualisierung
+library(ggplot2)
+
+# Wählt die recurrent Gene
+recurrent_only <- gene_counts_sorted %>%
+  filter(recurrent_status == "recurrent")
+
+# Erstelle Barplot
+ggplot(recurrent_only, aes(
+  
+  # Sortiert Balken nach Frequenz
+  x = reorder(Hugo_Symbol, frequency_percent),
+  y = frequency_percent,
+)) +
+  # Zeichnet Balken proportional zur Frequenz
+  geom_bar(stat = "identity", fill = "#d73027") +
+  # Dreht Plot für bessere Lesbarkeit
+  coord_flip() +                                
+  labs(
+    title = "Recurrently Mutated Genes",
+    x = "Gene",
+    y = "Mutation Frequency (%)",
+  ) +
+  theme_minimal(base_size = 14)
+```
+

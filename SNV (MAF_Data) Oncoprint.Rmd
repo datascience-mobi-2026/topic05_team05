@@ -1,0 +1,34 @@
+---
+title: "SNVs (MAF_Data) Oncoprint"
+output: html_document
+date: "2026-05-12"
+---
+
+```{r}
+# Definiert eine Funktion namens oncoprint_all_genes
+oncoprint_all_genes <- function(maf_object, top = 30) {
+  
+  # Erzeugt eine Tabelle mit jedem Gen im Datensatz und wie häufig es mutiert ist
+  gene_summary <- maftools::getGeneSummary(maf_object)
+  # Nimmt das am häufigsten mutierte Gen
+  top_genes <- head(gene_summary$Hugo_Symbol, top)
+  
+  # Oncoprint erzeugen aus maf_object
+  maftools::oncoplot(
+    maf = maf_object,
+    # Gene die im Oncoprint angezeigt werden
+    genes = top_genes,
+    # Patienten ohne Mutationen werden ausgeblendet
+    removeNonMutated = TRUE,
+    # Sortiert die Patienten nach Mutationsmuster
+    sortByAnnotation = TRUE,
+    # Zeichnet einen Transitions/Transversions Plot
+    draw_titv = TRUE,
+    # Zeigt die Patientennamen nicht als Text
+    showTumorSampleBarcodes = FALSE
+  )
+}
+# Druckt den Oncoprint aus
+oncoprint_all_genes(maf)
+```
+
