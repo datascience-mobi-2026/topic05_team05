@@ -19,6 +19,7 @@ gistic_thresholded <- getData(gistic, type = "GISTIC", platform = "ThresholdedBy
 ```{r}
 # Set gene symbols as row names using row index, not column name
 #i ran into myny problems here since i constantly lost naming of columns 
+gistic_raw <- getData(gistic, type = "GISTIC", platform = "ThresholdedByGene")
 gene_names <- as.character(gistic_raw[, "Gene.Symbol"])
 gistic_numeric <- as.data.frame(gistic_raw[, 4:ncol(gistic_raw)])
 gistic_numeric <- sapply(gistic_numeric, as.numeric)
@@ -694,39 +695,6 @@ looking at TP53: LOH is observeD (loss of heterozygosity), deletion of 17p arm k
 #2.7 - clinical correlations with FGA 
 will make use of data gained in 2.3 and 2.4
 
-FGA and Age 
-```{r}
-# defining age variable
-summary(combined_df$age_at_diagnosis)
-#TCGA stores age in days, Divisuon by 365 renders resulzts in years 
-combined_df$age_years <- combined_df$age_at_diagnosis / 365
-
-#Spearman correlation
-age_cor <- cor.test(combined_df$FGA,
-                    combined_df$age_years,
-                    method = "spearman")
-plot(combined_df$age_years,
-     combined_df$FGA,
-     xlab = "Age at diagnosis (years)",
-     ylab = "Fraction of Genome Altered (FGA)",
-     main = "FGA vs Age at Diagnosis in PAAD",
-     pch = 16,
-     col = "#2c3e5080",
-     cex = 0.9)
-
-abline(lm(FGA ~ age_years, data = combined_df),
-       col = "red", lwd = 2, lty = 2)
-
-legend("topright",
-       legend = paste0("Spearman r = ",
-                       round(age_cor$estimate, 3),
-                       "\np = ",
-                       round(age_cor$p.value, 4)),
-       bty = "n")
-```
-no correlation- was worth a try 
-
-
 #Correlation Aneuploidy and FGA
 ```{r}
 #Harmonising barcodes yet again 
@@ -910,6 +878,38 @@ combined_df <- merge(combined_df,
 dim(combined_df)
 head(combined_df)
 ````
+
+FGA and Age 
+```{r}
+# defining age variable
+summary(combined_df$age_at_diagnosis)
+#TCGA stores age in days, Divisuon by 365 renders resulzts in years 
+combined_df$age_years <- combined_df$age_at_diagnosis / 365
+
+#Spearman correlation
+age_cor <- cor.test(combined_df$FGA,
+                    combined_df$age_years,
+                    method = "spearman")
+plot(combined_df$age_years,
+     combined_df$FGA,
+     xlab = "Age at diagnosis (years)",
+     ylab = "Fraction of Genome Altered (FGA)",
+     main = "FGA vs Age at Diagnosis in PAAD",
+     pch = 16,
+     col = "#2c3e5080",
+     cex = 0.9)
+
+abline(lm(FGA ~ age_years, data = combined_df),
+       col = "red", lwd = 2, lty = 2)
+
+legend("topright",
+       legend = paste0("Spearman r = ",
+                       round(age_cor$estimate, 3),
+                       "\np = ",
+                       round(age_cor$p.value, 4)),
+       bty = "n")
+```
+no correlation- was worth a try chromosomal instability accumulates independently of age.(still, there are almost no patients below the age of 40) 
 
 
 #FGA and tumor stage
