@@ -1,5 +1,5 @@
 ---
-title: "03.1/2_Clustering Methods"
+title: "03.1+2_Clustering Methods"
 authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
 output: html_document
 ---
