@@ -1,8 +1,7 @@
 ---
-title: "Clustering"
+title: "03.1/2_Clustering Methods"
 authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
 output: html_document
-date: "2026-05-24"
 ---
 
 ## 1. Log2-Transformation
