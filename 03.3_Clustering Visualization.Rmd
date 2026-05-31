@@ -43,12 +43,12 @@ plot(pca_reference$x[, 1], PC1,
 PC1 and PC2 together explain 34.5% of the total variance, and 38 PCs are needed to explain 80% of the total variance. This indicates that the expression data is high-dimensional and that no single axis captures the majority of the biological signal. We therefore visualize the first two and three PCs to explore the cluster structure.
 
 
-## 2. PCA - Cluster visualization
+### 1.1 PCA - Cluster visualization
 
 We plot patients in PCA space and color them by their k-means cluster assignment (k=3, 2000 HVGs) to assess whether the clusters are well-separated in the first principal components.
 
 ```{r PCA_cluster_visualization}
-## 1. Build data frame for plotting
+# 1. Build data frame for plotting
 library(ggplot2)
 
 df_pca <- data.frame(
@@ -80,9 +80,10 @@ labs(
   color = "K-Means Cluster"
   )
 ```
+
 Cluster 2 seperates clearly along PC1, while clusters 1 and 3 overlap strongly, suggesting that their differences lie in higher dimensional space. PC3 does not improve separation between cluster 1 and 3.
 
-## 3. PCA - subtype visualization
+### 1.2 PCA - subtype visualization
 
 ```{r PCA_subtype_visualization}
 # 1. Add subtype annotations to PCA data frame
@@ -113,4 +114,202 @@ ggplot(df_pca, aes(PC1, PC2, color = Cluster, shape = Moffitt)) +
     shape = "Moffitt Subtype"
   )
 ```
+
 The PCA plots reveal that Cluster 2 is clearly separated from clusters 1 and 3 along PC1, while clusters 1 and 3 overlap strongly in all visualized PC combinations. This overlap is likely due to PCA's linear nature. Only 34.5% of total variance is captured in the first two PCs. Biologically relevant differences between Clusters 1 and 3 therefore may be hidden in higher dimensions. Neither the Moffitt nor Collisson subtype classifications fully explain the observed cluster structure, suggesting that the k-means clustering captures a different biological signal. To better resolve the cluster separation, we next apply UMAP, a non-linear dimensionality reduction method that preserves more of the global data structure.
+
+## 2. Uniform Manifold Approximation and Projection (UMAP)
+
+We now apply UMAP to the scaled expression matrix to assess whether the cluster separation improves compared to PCA.
+
+```{r umap}
+# 1. Loading the UMAP library
+library(umap)
+
+# 2. Set seed for reproducibility
+set.seed(42)
+
+# 3. Using the umap() function on the scaled expression matrix (2000 HVGs)
+umap_result <- umap(t(log2_tpm_2000_scaled)) # umap() needs dimension patients x genes
+
+# 4. Build data frame for plotting
+df_umap <- df_umap <- data.frame(
+  UMAP1   = umap_result$layout[, 1],
+  UMAP2   = umap_result$layout[, 2],
+  Cluster  = factor(kmeans_2000$k3$cluster),
+  Moffitt  = ifelse(is.na(moffitt_named),   "Unknown", moffitt_named),
+  Collisson = ifelse(is.na(collisson_named), "Unknown", collisson_named)
+)
+
+# 5. UMAP colored by k-Means cluster
+ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster)) +
+  geom_point(size = 3, alpha = 0.8) +
+  theme_minimal() +
+  labs(
+    title = "UMAP of standardized expression data (2000 HVGs)",
+    x = "UMAP1",
+    y = "UMAP2",
+    color = "K-Means Cluster"
+  )
+
+# 6. UMAP colored by k-Means cluster, shape = Collisson subtype
+ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster, shape = Collisson)) +
+  geom_point(size = 3, alpha = 0.8) +
+  theme_minimal() +
+  labs(
+    title = "UMAP: K-Means clusters vs Collisson subtypes",
+    x = "UMAP1",
+    y = "UMAP2",
+    color = "K-Means Cluster",
+    shape = "Collisson Subtype"
+  )
+
+# 7. UMAP colored by k-Means cluster, shape = Moffitt subtype
+ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster, shape = Moffitt)) +
+  geom_point(size = 3, alpha = 0.8) +
+  theme_minimal() +
+  labs(
+    title = "UMAP: K-Means clusters vs Moffitt subtypes",
+    x = "UMAP1",
+    y = "UMAP2",
+    color = "K-Means Cluster",
+    shape = "Moffitt Subtype"
+  )
+```
+
+UMAP reveals a clearer separation between the three clusters compared to PCA. Cluster 2 appears as a tight, isolated group, predominantly corresponding to the Collisson exocrine subtype. Cluster 3 is enriched for classical patients in both the Moffitt and Collisson classifications, while cluster 1 shows a more mixed subtype composition. The improved separation compared to PCA confirms that the cluster structure is non-linear and not fully captured by the first two principal components.
+
+## 3. Heatmap
+
+While UMAP and PCA provide a global overview of patient clustering in reduced dimensions, they do not reveal which genes drive the separation between clusters. We therefore visualize the expression matrix directly as a heatmap, with patients as columns and the 2000 most variable genes as rows, colored by z-scored expression. Columns are annotated with k-means cluster assignments, known molecular subtype classifications, mutation status of key PAAD driver genes (KRAS, TP53, SMAD4, CDKN2A), and clinical variables (tumor stage, grade, age) to assess whether the expression-based clusters reflect distinct genomic and clinical profiles.
+
+Before plotting the heatmap, we first prepare the column annotations. We start by extracting the mutation status of key PAAD driver genes (KRAS, TP53, SMAD4, CDKN2A) from the MAF data.
+
+```{r drivergenes_annotations}
+# 1. Define key PAAD driver genes
+driver_genes <- c("KRAS", "TP53", "SMAD4", "CDKN2A")
+
+# 2. Get all patient IDs from the expression matrix
+patients <- colnames(log2_tpm_2000_scaled)
+
+# 3. Shorten IDs to first 12 characters
+maf_ids <- substr(maf_data$Tumor_Sample_Barcode, 1, 12)
+exp_ids <- substr(colnames(log2_tpm_2000_scaled), 1, 12)
+
+# 4. Create mutation status matrix (patients x genes)
+mutation_matrix <- sapply(driver_genes, function(gene) {
+  mutated_patients <- unique(maf_ids[maf_data$Hugo_Symbol == gene])
+  as.integer(exp_ids %in% mutated_patients)
+})
+rownames(mutation_matrix) <- colnames(log2_tpm_2000_scaled)
+
+# 5. Check results
+dim(mutation_matrix)
+colSums(mutation_matrix)
+```
+
+With the mutation status extracted, we now retrieve the relevant clinical variables from the sample metadata to complete the column annotations for the heatmap.
+
+```{r clinical_annotations}
+clinical_annotation <- data.frame(
+  Stage = sample_metadata$ajcc_pathologic_stage,
+  Grade = sample_metadata$tumor_grade,
+  Age   = sample_metadata$age_at_index,
+  row.names = colnames(log2_tpm_2000_scaled)
+)
+```
+
+Now we have to combine all of these annotations with the previous subtype annotations into one dataframe to plot the heatmap.
+
+```{r heatmap}
+# First compute the clustering once to ensure same patient order in all heatmaps
+patient_clustering <- hclust(as.dist(1 - cor(log2_tpm_2000_scaled)), 
+                              method = "complete")
+gene_clustering    <- hclust(as.dist(1 - cor(t(log2_tpm_2000_scaled))), 
+                              method = "complete")
+
+# Heatmap 1: Cluster + Subtype annotations
+annotation_subtypes <- data.frame(
+  Cluster   = factor(kmeans_2000$k3$cluster),
+  Moffitt   = as.factor(moffitt_named),
+  Collisson = as.factor(collisson_named),
+  row.names = colnames(log2_tpm_2000_scaled)
+)
+
+colors_subtypes <- list(
+  Cluster   = c("1" = "lightcoral", "2" = "lightgreen", "3" = "lightblue"),
+  Moffitt   = c("Basal" = "darkgreen", "Classical" = "lightgreen"),
+  Collisson = c("Classical" = "lightgreen", "Exocrine" = "palegreen3", "QM" = "darkolivegreen3")
+)
+
+pheatmap(log2_tpm_2000_scaled,
+         show_rownames    = FALSE,
+         show_colnames    = FALSE,
+         annotation_col   = annotation_subtypes,
+         annotation_colors = colors_subtypes,
+         cluster_rows     = gene_clustering,
+         cluster_cols     = patient_clustering,
+         main = "Expression Heatmap - Cluster & Subtypes")
+
+# Heatmap 2: Driver Mutations
+annotation_mutations <- data.frame(
+  Cluster = factor(kmeans_2000$k3$cluster),
+  KRAS    = as.factor(mutation_matrix[, "KRAS"]),
+  TP53    = as.factor(mutation_matrix[, "TP53"]),
+  SMAD4   = as.factor(mutation_matrix[, "SMAD4"]),
+  CDKN2A  = as.factor(mutation_matrix[, "CDKN2A"]),
+  row.names = colnames(log2_tpm_2000_scaled)
+)
+
+colors_mutations <- list(
+  Cluster = c("1" = "lightcoral", "2" = "lightgreen", "3" = "lightblue"),
+  KRAS    = c("0" = "white", "1" = "darkgreen"),
+  TP53    = c("0" = "white", "1" = "darkgreen"),
+  SMAD4   = c("0" = "white", "1" = "darkgreen"),
+  CDKN2A  = c("0" = "white", "1" = "darkgreen")
+)
+
+pheatmap(log2_tpm_2000_scaled,
+         show_rownames    = FALSE,
+         show_colnames    = FALSE,
+         annotation_col   = annotation_mutations,
+         annotation_colors = colors_mutations,
+         cluster_rows     = gene_clustering,
+         cluster_cols     = patient_clustering,
+         main = "Expression Heatmap - Driver Mutations")
+
+# Heatmap 3: Clinical Variables
+annotation_clinical <- data.frame(
+  Cluster = factor(kmeans_2000$k3$cluster),
+  Stage   = as.factor(clinical_annotation$Stage),
+  Grade   = as.factor(clinical_annotation$Grade),
+  Age     = clinical_annotation$Age,
+  row.names = colnames(log2_tpm_2000_scaled)
+)
+
+colors_clinical <- list(
+  Cluster = c("1" = "lightcoral", "2" = "lightgreen", "3" = "lightblue"),
+  Stage   = c("Stage 0"   = "lightyellow",
+              "Stage 0a"  = "lightyellow",
+              "Stage IA"  = "yellow",
+              "Stage IB"  = "gold",
+              "Stage IIA" = "orange",
+              "Stage IIB" = "darkorange",
+              "Stage III" = "red",
+              "Stage IV"  = "darkred"),
+  Grade   = c("G1" = "lightyellow",
+              "G2" = "yellow",
+              "G3" = "orange",
+              "G4" = "red",
+              "GX" = "grey")
+)
+
+pheatmap(log2_tpm_2000_scaled,
+         show_rownames    = FALSE,
+         show_colnames    = FALSE,
+         annotation_col   = annotation_clinical,
+         annotation_colors = colors_clinical,
+         cluster_rows     = gene_clustering,
+         cluster_cols     = patient_clustering,
+         main = "Expression Heatmap - Clinical Variables")
+```
+
