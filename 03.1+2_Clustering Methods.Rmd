@@ -192,6 +192,7 @@ lapply(kmeans_500, function(x) {table(x$cluster)})
 lapply(kmeans_1000, function(x) {table(x$cluster)})
 lapply(kmeans_2000, function(x) {table(x$cluster)})
 ```
+
 Clustering quality can be assessed using the within-cluster sum of squares (WSS), which measures the squared distances between data points and their cluster centers. Lower WSS values indicate more compact and better-defined clusters. However, WSS automatically decreases as the number of clusters increases. To identify the optimal number of clusters, the elbow method is commonly used. WSS values are plotted against different k values, and the optimal k is chosen at the point where the decrease in WSS begins to level off, indicating that additional clusters provide only minor improvements.
 
 ```{r elbow_method}
@@ -232,6 +233,7 @@ plot(1:10, wss_2000,
      ylab = "Total within-cluster sum of squares",
      main = "Elbow Plot - 500 HVGs")
 ```
+
 Another common approach for determining the optimal number of clusters is the silhouette method. This method measures how similar a data point is to its own cluster compared to other clusters. Silhouette values range from −1 to 1, where higher values indicate better cluster separation. The optimal number of clusters is typically chosen as the k with the highest average silhouette score.
 
 ```{r silhouette_method}
@@ -282,6 +284,7 @@ plot(2:10, sil_2000,
      ylab = "Average silhouette width",
      main = "Silhouette - 2000 HVGs")
 ```
+
 Both the elbow and silhouette methods consistently suggest k=3 as the optimal number of clusters across all HVG selections, with the silhouette score peaking at k=3 for 1000 and 2000 HVGs. We therefore proceed with k=3 for all subsequent analyses.
 
 ## 6. Applying hierarchical clustering
@@ -318,4 +321,5 @@ agreement(kmeans_500$k3$cluster,  hc_500_k3)
 agreement(kmeans_1000$k3$cluster, hc_1000_k3)
 agreement(kmeans_2000$k3$cluster, hc_2000_k3)
 ```
+
 K-means and hierarchical clustering show increasing agreement with more HVGs, reaching 82.5% agreement at 2000 HVGs. The remaining 17.5% of patients that are assigned differently likely represent transitional cases with mixed expression profiles between subtypes. The consistent improvement with more HVGs confirms that 2000 HVGs capture the biological signal most effectively, and that the identified subtype structure is robust across two independent clustering methods.
