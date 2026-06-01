@@ -474,7 +474,7 @@ cna_matrix <- cna_matrix[, patient_order]
 
 
 
-Extended oncoprint
+First Oncoprint. This version serves as a quick overview and does not use the oncoprint from Path 1 
 ```{r}
 par(mar = c(5, 8, 5, 10))
 
@@ -565,6 +565,149 @@ legend(x = ncol(snv_matrix) + 2,
 par(xpd = FALSE)
 ```
 
+
+
+Extended oncoprint
+This version is the final one, based on the oncoprint from Path 1 
+```{r}
+# Oncoprint function of Path 1 
+
+#defines function oncoprint_all_genes
+oncoprint_all_genes <- function(maf_object, top = 30) {
+  
+  # tells us how much every gene is mutated 
+  gene_summary <- maftools::getGeneSummary(maf_object)
+  # Nimmt das am häufigsten mutierte Gen
+  top_genes <- head(gene_summary$Hugo_Symbol, top)
+  
+  # generates oncoprint out of maf_object
+  maftools::oncoplot(
+    maf = maf_object,
+    genes = top_genes,
+    # patients without mutations are exluded 
+    removeNonMutated = TRUE,
+    # sorts patients after pattern 
+    sortByAnnotation = TRUE,
+    # Transitions/Transversion Plot
+    draw_titv = TRUE,
+    # hides patient names 
+    showTumorSampleBarcodes = FALSE
+  )
+}
+oncoprint_all_genes(maf)
+```
+
+Inclusion of SNV Data 
+```{r}
+#Preparing CNA annotation data frame for key genes
+# We need CNA status per patient to add as annotation tracks
+
+all_maf_barcodes <- unique(substr(maf_data$Tumor_Sample_Barcode, 1, 12))
+
+cna_annotation <- data.frame(
+  Tumor_Sample_Barcode = all_maf_barcodes
+)
+
+# Adding CNA score for each key gene per patient
+for (gene in key_genes) {
+  gistic_barcodes_short <- gsub("\\.", "-", substr(colnames(gistic_thresholded), 1, 12))
+  
+  cna_values <- gistic_thresholded[gene, ]
+  names(cna_values) <- gistic_barcodes_short
+  
+  cna_annotation[[gene]] <- ifelse(
+    all_maf_barcodes %in% names(cna_values),
+    as.character(cna_values[match(all_maf_barcodes, names(cna_values))]),
+    "0"
+  )
+}
+
+head(cna_annotation)
+```
+
+```{r}
+# Matching barcodes: Using full barcodes, not shortened ones
+all_maf_barcodes <- unique(maf_data$Tumor_Sample_Barcode)
+
+cna_annotation <- data.frame(
+  Tumor_Sample_Barcode = all_maf_barcodes
+)
+
+# Match using shortened versions for lookup only
+maf_short <- substr(all_maf_barcodes, 1, 12)
+gistic_barcodes_short <- gsub("\\.", "-", substr(colnames(gistic_thresholded), 1, 12))
+
+for (gene in key_genes) {
+  cna_values <- gistic_thresholded[gene, ]
+  names(cna_values) <- gistic_barcodes_short
+  
+  # Match via short barcode while keeping full barcode in annotation
+  cna_annotation[[gene]] <- as.character(
+    cna_values[match(maf_short, gistic_barcodes_short)]
+  )
+  
+  # Replace NAs with diploid (because MAF has 185 patients and Gistic 184 - having NAs will lead to a crash. Marking as diploid means we assume those genes are are unchanged)
+  cna_annotation[[gene]][is.na(cna_annotation[[gene]])] <- "0"
+}
+
+head(cna_annotation)
+
+# Rebuilding of MAF object with CNA annotation attached
+# clinicalData adds the CNA tracks to the maftools object
+maf <- read.maf(
+  maf = maf_data,
+  clinicalData = cna_annotation
+)
+```
+
+Finished extended Oncoprint 
+```{r}
+
+# SNV data stays in the main body just as in original oncoprint,CNA data appears as coloured annotation tracks below (one row per key gene)
+
+oncoprint_extended <- function(maf_object, top = 30) {
+  
+  gene_summary <- maftools::getGeneSummary(maf_object)
+  top_genes <- head(gene_summary$Hugo_Symbol, top)
+  
+  maftools::oncoplot(
+    maf = maf_object,
+    genes = top_genes,
+    removeNonMutated = TRUE,
+    sortByAnnotation = TRUE,
+    draw_titv = TRUE,
+    showTumorSampleBarcodes = FALSE,
+    # CNA annotation tracks added below the main oncoprint
+    clinicalFeatures = key_genes,
+    # Colour mapping for each CNA category per gene
+    # dark blue = deep deletion, light blue = loss, white = diploid, 
+# light red = gain, dark red = amplification
+
+    annotationColor = list(
+      KRAS   = c("-2" = "#2166AC", "-1" = "#92C5DE",
+                  "0" = "white",   "1"  = "#F4A582", "2" = "#D6604D"),
+      TP53   = c("-2" = "#2166AC", "-1" = "#92C5DE",
+                  "0" = "white",   "1"  = "#F4A582", "2" = "#D6604D"),
+      CDKN2A = c("-2" = "#2166AC", "-1" = "#92C5DE",
+                  "0" = "white",   "1"  = "#F4A582", "2" = "#D6604D"),
+      SMAD4  = c("-2" = "#2166AC", "-1" = "#92C5DE",
+                  "0" = "white",   "1"  = "#F4A582", "2" = "#D6604D"),
+      MYC    = c("-2" = "#2166AC", "-1" = "#92C5DE",
+                  "0" = "white",   "1"  = "#F4A582", "2" = "#D6604D"),
+      GATA6  = c("-2" = "#2166AC", "-1" = "#92C5DE",
+                  "0" = "white",   "1"  = "#F4A582", "2" = "#D6604D")
+    )
+  )
+}
+
+# Save as a large PDF file
+#this is done since R had problems showing the oncoprint picture in a useful, big enough way.
+pdf("PAAD_extended_oncoprint.pdf", width = 20, height = 12)
+
+oncoprint_extended(maf)
+
+dev.off()
+```
 
 
 #2.6 The two hit mechanism
