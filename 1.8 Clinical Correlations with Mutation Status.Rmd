@@ -1,0 +1,147 @@
+---
+title: "1.8 Clinical Correlations with Mutation Status"
+output: html_document
+date: "2026-06-01"
+---
+
+## Defining driver genes
+```{r}
+# Defines driver genes
+driver_genes <- c("SMAD4", "CDKN2A", "KRAS", "TP53")
+
+# Extracts the driver genes from the column they are listed in
+extract_driver_mutations <- function(df, column = "paper_Mutated.SMGs", genes = driver_genes) {
+  
+  # Split comma-separated mutation lists
+  smg_list <- lapply(df[[column]], function(x) {
+    if (is.na(x)) return(NA)
+    strsplit(x, ",\\s*")[[1]]
+  })
+  
+  # Create one binary mutation column per driver gene
+  for (g in genes) {
+    df[[paste0(g, "_mut")]] <- sapply(smg_list, function(x) {
+      if (all(is.na(x))) return(NA)
+      g %in% x
+    })
+  }
+  
+  return(df)
+}
+
+# Apply to the dataset
+combined_tpm_clin_df <- extract_driver_mutations(combined_tpm_clin_df)
+```
+
+## Categorical clinical variable vs TPM expression test
+```{r}
+# Fisher's Exact Test function
+fisher_test <- function(gene_mut, clinical_var) {
+  tab <- table(
+    Mutation = combined_tpm_clin_df[[gene_mut]],
+    Clinical = combined_tpm_clin_df[[clinical_var]]
+  )
+  fisher.test(tab)
+}
+
+# Barplot function for categorical variables
+plot_bar <- function(gene_mut, clinical_var) {
+  tab <- table(
+    combined_tpm_clin_df[[gene_mut]],
+    combined_tpm_clin_df[[clinical_var]]
+  )
+  barplot(
+    tab,
+    beside = TRUE,
+    col = c("blue", "red"),
+    main = paste(gene_mut, "vs", clinical_var),
+    xlab = clinical_var,
+    ylab = "Count"
+  )
+}
+
+
+# Running the previously determined functions for each of the categorical variables for all driver genes
+categorical_vars <- c("ajcc_pathologic_stage", "paper_Grade", "gender")
+driver_genes <- c("SMAD4_mut", "CDKN2A_mut", "KRAS_mut", "TP53_mut")
+
+for (gene in driver_genes) {
+  for (clin in categorical_vars) {
+    print(fisher_test(gene, clin))
+    plot_bar(gene, clin)
+  }
+}
+```
+
+
+## Continuous clinical variables vs TPM expression
+```{r}
+# Wilcoxon test for continuous variables
+wilcox_test <- function(gene_mut, clinical_var) {
+  wilcox.test(
+    combined_tpm_clin_df[[clinical_var]] ~ combined_tpm_clin_df[[gene_mut]]
+  )
+}
+
+# Boxplot for continuous variables
+plot_box_continuous <- function(gene_mut, clinical_var) {
+  boxplot(
+    combined_tpm_clin_df[[clinical_var]] ~ combined_tpm_clin_df[[gene_mut]],
+    col = c("blue", "red"),
+    main = paste(clinical_var, "vs", gene_mut),
+    xlab = gene_mut,
+    ylab = clinical_var
+  )
+}
+
+# Run previously defined functions
+for (gene in driver_genes) {
+  print(wilcox_test(gene, "age_at_diagnosis"))
+  plot_box_continuous(gene, "age_at_diagnosis")
+}
+```
+
+## Survival analysis based on TPM expression
+```{r}
+# Create OS_time and OS_event from days_to_death + vital_status
+combined_tpm_clin_df$OS_time <- combined_tpm_clin_df$days_to_death
+
+combined_tpm_clin_df$OS_event <- ifelse(
+  combined_tpm_clin_df$vital_status == "Dead", 1, 0
+)
+
+
+# Defining a function for a Kaplan Meier plot
+km_mut <- function(gene_mut) {
+  fit <- survfit(
+    Surv(OS_time, OS_event) ~ combined_tpm_clin_df[[gene_mut]],
+    data = combined_tpm_clin_df
+  )
+  
+  plot(
+    fit,
+    col = c("blue", "red"),
+    lwd = 2,
+    main = paste("Kaplan-Meier Curve for", gene_mut),
+    xlab = "Days",
+    ylab = "Survival Probability"
+  )
+  
+  legend(
+    "bottomleft",
+    legend = c("Wildtype", "Mutated"),
+    col = c("blue", "red"),
+    lwd = 2
+  )
+  
+  return(fit)
+}
+
+# Running both for all driver genes
+driver_genes <- c("SMAD4_mut", "CDKN2A_mut", "KRAS_mut", "TP53_mut")
+
+for (gene in driver_genes) {
+  print(km_mut(gene))
+}
+```
+
