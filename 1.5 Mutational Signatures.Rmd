@@ -87,8 +87,7 @@ cluster_assign <- data.frame(
 ### 7. Merge clusters with clinical data + TMB
 # Get clinical and tmb_df data from MAF Dataset
 clinical <- maf@clinical.data
-tmb_df <- tmb(maf) %>%
-  rename(TMB = total_perMB)
+tmb_df <- tmb(maf)
 
 clin_merged <- clinical %>%
   inner_join(cluster_assign, by = "Tumor_Sample_Barcode") %>%
@@ -97,9 +96,9 @@ clin_merged <- clinical %>%
 
 ### 8. Compare TMB across clusters
 if (nlevels(clin_merged$SigCluster) == 2) {
-  tmb_test <- wilcox.test(TMB ~ SigCluster, data = clin_merged)
+  tmb_test <- wilcox.test(total_perMB ~ SigCluster, data = clin_merged)
 } else {
-  tmb_test <- kruskal.test(TMB ~ SigCluster, data = clin_merged)
+  tmb_test <- kruskal.test(total_perMB ~ SigCluster, data = clin_merged)
 }
 
 tmb_test

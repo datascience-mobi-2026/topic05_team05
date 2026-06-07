@@ -90,3 +90,73 @@ coocc_results_filtered <- coocc_results_fdr[coocc_results_fdr$FDR < 0.05, ]
 coocc_results_final <- coocc_results_filtered[order(coocc_results_filtered$FDR), ]
 ```
 
+```{r}
+# Count mutations per gene
+gene_counts <- table(maf_data$Hugo_Symbol)
+
+# Sort descending
+gene_counts_sorted <- sort(gene_counts, decreasing = TRUE)
+
+# Select top 30 recurrent genes
+top30_genes <- names(gene_counts_sorted)[1:30]
+
+# Extract all gene names from the mutation matrix
+all_genes_full <- colnames(mutation_matrix)
+
+# Create an empty list to store raw Fisher test results
+coocc_top30_raw <- list()
+
+# Initialize a counter
+m <- 1
+
+# Loop over each of the top 30 recurrent genes
+for (rec_gene in top30_genes) {
+  
+  # Loop over every gene in the dataset
+  for (gene in all_genes_full) {
+    
+    # Skip self-comparisons
+    if (gene == rec_gene) next
+    
+    # Extract mutation vectors
+    x <- mutation_matrix[, rec_gene]
+    y <- mutation_matrix[, gene]
+    
+    # Build contingency table
+    contingency <- table(x, y)
+    
+    # Perform Fisher's Exact Test
+    fisher_res <- fisher.test(contingency)
+    
+    # Store results
+    coocc_top30_raw[[m]] <- data.frame(
+      recurrent_gene = rec_gene,
+      partner_gene = gene,
+      p_value = fisher_res$p.value,
+      odds_ratio = fisher_res$estimate
+    )
+    
+    m <- m + 1
+  }
+}
+
+# Combine into one data frame
+coocc_top30_df <- do.call(rbind, coocc_top30_raw)
+
+# FDR correction
+coocc_top30_df$FDR <- p.adjust(coocc_top30_df$p_value, method = "BH")
+
+# Classify patterns
+coocc_top30_df$pattern <- ifelse(
+  coocc_top30_df$odds_ratio > 1,
+  "co-occurrence",
+  "mutual_exclusivity"
+)
+
+# Filter significant results
+coocc_top30_sig <- coocc_top30_df[coocc_top30_df$FDR < 0.05, ]
+
+# Sort by significance
+coocc_top30_final <- coocc_top30_sig[order(coocc_top30_sig$FDR), ]
+```
+
