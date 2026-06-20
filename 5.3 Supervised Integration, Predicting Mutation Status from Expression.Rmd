@@ -1,0 +1,215 @@
+5.3 Supervised Integration: Predicting Mutation Status from Expression
+
+Here we want to analyze if we can predict whether a patient carries a specific mutation from their gene expression profile alone
+So instead of looking at the mutation and then the changed expression, we ask is expression can lead to mutation. 
+We will be using the 
+                    Elasic Net Logistic Regression  
+                                                   , which will act as a smart filter, automatically shrinking the noise of irrelevant genes to zero while keeping groups oof biologically related genes together. 
+The input X will be the gene expression data (TPM) and the Output Y the mutation status of a specific driver gene                                                 
+This model will be helpful in reducing our data points (since we have 20,000 total genes) 
+the ´Lasso´ component shrinks hundreds of useless gene weights to EXACTLY ZERO.    (Automatic Feature Selection)           
+The ´Ridge´component keeps highly correlated pathway genes together so the model stays stable.
+the result will include selected key biomarker genes 
+
+Downloading Elastic net logistic regression package - 
+I choose this one since it is widely used and a standard package for doing regressions.
+```{r}
+if (!require("glmnet")) install.packages("glmnet")
+library(glmnet)
+```
+
+Preparing the TPM data, just as in 5.1 (see for additional information)
+```{r}
+# Extracting TPM matrix from data_se
+tpm_matrix <- assay(data_se, "tpm_unstrand")
+# Log2 transform TPM for better distribution (standard)
+# Adding 1 avoids log(0)
+tpm_log <- log2(tpm_matrix + 1)
+
+# Converting ENSEMBL IDs to gene symbols
+gene_annotation <- as.data.frame(rowData(data_se))
+ensembl_to_symbol <- setNames(gene_annotation$gene_name, rownames(gene_annotation))
+rownames(tpm_log) <- ensembl_to_symbol[rownames(tpm_log)]
+
+```
+
+
+```{r}
+# We use the whole TPM log matrix but only need shared patients - we filter for those 
+# short barcodes from TPM
+tpm_barcodes_short <- substr(colnames(tpm_log), 1, 12)
+
+# Keeping only tumor samples (01A/01B)
+tumor_idx <- grep("01A|01B", colnames(tpm_log))
+tpm_tumor <- tpm_log[, tumor_idx]
+tpm_barcodes_tumor <- tpm_barcodes_short[tumor_idx]
+
+# Removing duplicate barcodes in case there are any 
+#this ensures one sample per patient, important for matching with mutation data
+tpm_tumor <- tpm_tumor[, !duplicated(tpm_barcodes_tumor)]
+tpm_barcodes_tumor <- tpm_barcodes_tumor[!duplicated(tpm_barcodes_tumor)]
+
+# Checking dimension
+dim(tpm_tumor)
+
+```
+
+Since running elastic net on 60,000 genes is compututationally very slow, we filter the top 2000 most variable genes which capture the most biologically meaningful variation
+2000 is chosen since its a common standard in litarature 
+```{r}
+# Calculate variance per gene across all tumor patients
+gene_vars <- apply(tpm_tumor, 1, var)
+
+# Top 2000 most variable genes
+top_var_genes <- names(sort(gene_vars, decreasing = TRUE))[1:2000]
+
+# Subset TPM of those genes
+tpm_filtered <- tpm_tumor[top_var_genes, ]
+
+# Verifying 
+dim(tpm_filtered)
+```
+
+```{r}
+# Genes to predict will be our driver genes 
+driver_genes <- c("KRAS", "TP53", "CDKN2A", "SMAD4")
+
+# Taking a look at the mutation status per patient from MAF
+mutation_status <- lapply(driver_genes, function(gene) {
+  mutated <- unique(substr(
+    maf_data$Tumor_Sample_Barcode[maf_data$Hugo_Symbol == gene], 1, 12))
+  
+  # To distinguish between wildtype and mutated gene:      Binary vector: 1 = mutated, 0 = wildtype
+  # this is what elastic net will try to predict from expression 
+  as.numeric(tpm_barcodes_tumor %in% mutated)
+})
+
+names(mutation_status) <- driver_genes
+
+# Checking mutation frequencies
+sapply(mutation_status, sum)
+```
+The number of patienst for each driver gene can not be too low- here the numbers work 
+
+#Running elastic net with cross validation for each gene
+we wont be using accuracy as the optimisation marker. Why? 
+in PAAD, driver gene mutations are not distributed evenly which makes it unbalanced 
+Optimizing for accuracy might make the model focus on the majority class (since the probability to guess right would be higher, thus also the accuracy) but it wont find the rare mutations we are looking for 
+rather, we will be using AUC (area under the ROC Curve
+AUC measures the ability of a binary classifier to distinguish between positive and negative classes, with higher values indicating better performance.
+```{r}
+# Store results
+auc_results <- list()
+
+for (gene in driver_genes) {
+  cat("\nRunning elastic net for", gene, "...\n")
+  
+  # Outcome vector
+  y <- mutation_status[[gene]]
+  
+  # Predictor matrix: patients as rows, genes as columns
+  # glmnet expects samples as rows
+  X <- t(tpm_filtered[, ])
+  
+  # Only keep patients with no NA in outcome
+  valid <- !is.na(y)
+  X <- X[valid, ]
+  y <- y[valid]
+  
+  # 5-fold cross validation
+  set.seed(42) #for reproducibility 
+  cv_fit <- cv.glmnet(X, y,
+                      family = "binomial",
+                      # logistic regression will have a binary outcome 
+                      alpha = 0.5,        # elastic net (mix of lasso (alpha=1) and ridge (alpha=0))
+                      nfolds = 5,
+                      # 5-fold cross validation, patienst will be split into 5 groups, this way the model will be trained on 4 and tested on the remaining one. repeated 5 times
+                      type.measure = "auc")
+                      # optimise for AUC rather than accuracy, better for imbalanced classes)
+  
+  auc_results[[gene]] <- cv_fit
+  
+  cat(gene, "- Best AUC:", round(max(cv_fit$cvm), 3), "\n")
+}
+```
+The results are High, which is good when using AUC! 
+
+
+#Visualizing the AUC results
+```{r}
+# best AUC per gene
+auc_values <- sapply(auc_results, function(x) max(x$cvm))
+
+barplot(auc_values,
+        col = c("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3"),
+        main = "Elastic Net Prediction of Mutation Status from Expression (PAAD)",
+        ylab = "Cross-validated AUC",
+        xlab = "Gene",
+        ylim = c(0, 1),
+        names.arg = driver_genes)
+
+# Adding reference line at 0.5 (model does not perform better than random guessing)
+abline(h = 0.5, col = "black", lty = 2, lwd = 2)
+
+# Adding reference line at 0.75 (commonly used threshold for good prediction. anything above means the mutation leaves a detectable transcriptional footprint)
+abline(h = 0.75, col = "red", lty = 2, lwd = 2)
+
+legend("topright",
+       legend = c("Random chance (0.5)", "Good prediction threshold (0.75)"),
+       lty = 2,
+       col = c("black", "red"),
+       bty = "n",
+       cex = 0.9)
+```
+Interpretation:
+
+CDKN2A: best prediction, makes sense Biologically: its loss has very strong transcriptional consequences including loss of cell cycle control genes
+KRAS: surprisingly high given KRAS is mutated in 90% of patients, leaving only few wildtype patients to compare against. but know to drive PAAD
+TP53: strong, TP53 loss affects hundreds of target genes
+SMAD4: just below the 0.75 threshold, still well above random chance. might be because SMAD4 is involved in a late stage metastasis pathway and maybe transcriptomic signal might be quieter 
+
+
+
+same again, but now we are looking at all the 60,000 genes, not only the top 2000. will it change the results? 
+```{r}
+# Store results
+auc_results_full <- list()
+
+for (gene in driver_genes) {
+  cat("\nRunning elastic net for", gene, "...\n")
+  
+  # Outcome vector
+  y <- mutation_status[[gene]]
+  
+  # Predictor matrix: patients as rows, genes as columns
+  # glmnet expects samples as rows
+  X <- t(tpm_tumor[, ])
+  
+  # Only keep patients with no NA in outcome
+  valid <- !is.na(y)
+  X <- X[valid, ]
+  y <- y[valid]
+  
+  # 5-fold cross validation
+  set.seed(42) #for reproducibility 
+  cv_fit <- cv.glmnet(X, y,
+                      family = "binomial",
+                      # logistic regression will have a binary outcome 
+                      alpha = 0.5,        # elastic net (mix of lasso (alpha=1) and ridge (alpha=0))
+                      nfolds = 5,
+                      # 5-fold cross validation, patienst will be split into 5 groups, this way the model will be trained on 4 and tested on the remaining one. repeated 5 times
+                      type.measure = "auc")
+                      # optimise for AUC rather than accuracy, better for imbalanced classes)
+  
+  auc_results_full[[gene]] <- cv_fit
+  
+  cat(gene, "- Best AUC:", round(max(cv_fit$cvm), 3), "\n")
+}
+```
+Looking at the results, there no big difference. 
+since the sample size is small (4 driver genes) running an standard p value test to check significance is useless, 
+
+
+#To conclude, one should choose to use the 2000 Highle variable genes (TOP 2000)
+since its preserves the core biological signal way better, leaving out noise and not overfitting (eg. Smad4 results)
+
