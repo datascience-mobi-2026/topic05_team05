@@ -1,6 +1,6 @@
 ---
-title: "03.3_Clustering Visualization"
-authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+title: "3.3 Visualizing Clusters"
+authors: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
 output: html_document
 ---
 
@@ -40,7 +40,7 @@ plot(pca_reference$x[, 1], PC1,
      ylab = "Manual PC1") # PC1 scores should be identical (should give a straight line in the plot)
 ```
 
-PC1 and PC2 together explain 34.5% of the total variance, and 38 PCs are needed to explain 80% of the total variance. This indicates that the expression data is high-dimensional and that no single axis captures the majority of the biological signal. We therefore visualize the first two and three PCs to explore the cluster structure.
+PC1 and PC2 together explain 34.5% of the total variance, and 38 PCs are needed to explain 80% of the total variance. This indicates that the expression data is high-dimensional and that no single axis captures the majority of the biological signal. We therefore visualize the three PCs to explore the cluster structure.
 
 
 ### 1.1 PCA - Cluster visualization
@@ -49,7 +49,7 @@ We plot patients in PCA space and color them by their k-means cluster assignment
 
 ```{r PCA_cluster_visualization}
 # 1. Build data frame for plotting
-library(ggplot2)
+library(ggplot2) # enables automatic legends and flexible visualization of multiple sample annotations
 
 df_pca <- data.frame(
   PC1 = PC1,
@@ -57,6 +57,8 @@ df_pca <- data.frame(
   PC3 = PC3,
   Cluster = factor(kmeans_2000$k3$cluster)
 )
+# ggplot2 requires a data frame as input (rows = patients, columns = variables)
+# factor() converts the numeric cluster labels into categorical variables to assign colors
 
 # 2. PCA colored by k-means cluster - PC1 vs. PC2
 ggplot(df_pca, aes(PC1, PC2, color = Cluster)) +
@@ -81,14 +83,17 @@ labs(
   )
 ```
 
-Cluster 2 seperates clearly along PC1, while clusters 1 and 3 overlap strongly, suggesting that their differences lie in higher dimensional space. PC3 does not improve separation between cluster 1 and 3.
+Cluster 2 separates clearly along PC1, while clusters 1 and 3 overlap strongly, suggesting that their differences lie in higher dimensional space. PC3 does not improve separation between cluster 1 and 3.
 
 ### 1.2 PCA - subtype visualization
+
+We now compare the k-means clusters to the known molecular subtype classifications (Collisson, Moffitt) to evaluate whether our clusters align with etablished PAAD subtypes.
 
 ```{r PCA_subtype_visualization}
 # 1. Add subtype annotations to PCA data frame
 df_pca$Moffitt   <- ifelse(is.na(moffitt_named), "Unknown", moffitt_named)
 df_pca$Collisson <- ifelse(is.na(collisson_named),   "Unknown", collisson_named)
+# ifelse() replaces NA with the string "Unknown" because otherwise NA patients would be dropped from the plot (making the clusters smaller)
 
 # 2. PCA colored by k-Means cluster, shape = Collisson subtype (comparison whether k=3 matches the 3 subtypes of Collisson)
 ggplot(df_pca, aes(PC1, PC2, color = Cluster, shape = Collisson)) +
@@ -126,14 +131,14 @@ We now apply UMAP to the scaled expression matrix to assess whether the cluster 
 library(umap)
 
 # 2. Set seed for reproducibility
-set.seed(42)
+set.seed(42) # otherwise the layout would be differnt each time since umap() uses random initialization
 
 # 3. Using the umap() function on the scaled expression matrix (2000 HVGs)
 umap_result <- umap(t(log2_tpm_2000_scaled)) # umap() needs dimension patients x genes
 
 # 4. Build data frame for plotting
 df_umap <- df_umap <- data.frame(
-  UMAP1   = umap_result$layout[, 1],
+  UMAP1   = umap_result$layout[, 1], # umap() results as a matrix (columns = resulting UMAP coordinates, rows = patients)
   UMAP2   = umap_result$layout[, 2],
   Cluster  = factor(kmeans_2000$k3$cluster),
   Moffitt  = ifelse(is.na(moffitt_named),   "Unknown", moffitt_named),
@@ -189,25 +194,31 @@ Before plotting the heatmap, we first prepare the column annotations. We start b
 driver_genes <- c("KRAS", "TP53", "SMAD4", "CDKN2A")
 
 # 2. Get all patient IDs from the expression matrix
-patients <- colnames(log2_tpm_2000_scaled)
+patients <- colnames(log2_tpm_2000_scaled) # this defines the exact patient order we need out annotation to match later patients
 
 # 3. Shorten IDs to first 12 characters
+# The first 12 characters of the barcode identify the patients uniquely and do not change between the different data types 
 maf_ids <- substr(maf_data$Tumor_Sample_Barcode, 1, 12)
 exp_ids <- substr(colnames(log2_tpm_2000_scaled), 1, 12)
 
 # 4. Create mutation status matrix (patients x genes)
+# Iterate over all selected driver genes and create one mutation-status column per gene
 mutation_matrix <- sapply(driver_genes, function(gene) {
-  mutated_patients <- unique(maf_ids[maf_data$Hugo_Symbol == gene])
-  as.integer(exp_ids %in% mutated_patients)
+  mutated_patients <- unique(maf_ids[maf_data$Hugo_Symbol == gene]) # Identify all patients carrying a mutation in the current gene (duplicates are ignored)
+  as.integer(exp_ids %in% mutated_patients) # Creates a binary vector indicating mutation status for each patient (1 = mutated, 0 = not mutated)
 })
-rownames(mutation_matrix) <- colnames(log2_tpm_2000_scaled)
+rownames(mutation_matrix) <- colnames(log2_tpm_2000_scaled) # Assign patient IDs as row names to match the expression matrix
 
 # 5. Check results
-dim(mutation_matrix)
+dim(mutation_matrix) # expectation: 183 patients x 4 genes
 colSums(mutation_matrix)
 ```
 
 With the mutation status extracted, we now retrieve the relevant clinical variables from the sample metadata to complete the column annotations for the heatmap.
+
+Stage: refers to the extent of tumor progression at diagnosis according to the AJCC staging system. It describes factors such as tumor size, lymph node involvement, and the presence of distant metastases. Higher stages generally indicate more advanced disease and poorer prognosis.
+
+Grade: describes the degree of tumor differentiation based on histopathological examination. Low-grade tumors closely resemble normal tissue and tend to grow more slowly, whereas high-grade tumors are poorly differentiated, more aggressive, and often associated with worse clinical outcomes.
 
 ```{r clinical_annotations}
 clinical_annotation <- data.frame(
@@ -222,12 +233,14 @@ Now we have to combine all of these annotations with the previous subtype annota
 
 ```{r heatmap}
 # First compute the clustering once to ensure same patient order in all heatmaps
+# to ensure that all three heatmaps display patients and genes in the same order, it is computed once (otherwise pheatmap() would result in a slightly different order)
 patient_clustering <- hclust(as.dist(1 - cor(log2_tpm_2000_scaled)), 
-                              method = "complete")
+                              method = "complete") # converts the Pearson correlation matrix into a distance matrix
 gene_clustering    <- hclust(as.dist(1 - cor(t(log2_tpm_2000_scaled))), 
                               method = "complete")
 
 # Heatmap 1: Cluster + Subtype annotations
+# Goal: visualize whether the k-means clusters align with etablished molecular subtypes
 annotation_subtypes <- data.frame(
   Cluster   = factor(kmeans_2000$k3$cluster),
   Moffitt   = as.factor(moffitt_named),
@@ -251,6 +264,7 @@ pheatmap(log2_tpm_2000_scaled,
          main = "Expression Heatmap - Cluster & Subtypes")
 
 # Heatmap 2: Driver Mutations
+# Goal: visualize whether mutation status of key driver genes differs between cluters
 annotation_mutations <- data.frame(
   Cluster = factor(kmeans_2000$k3$cluster),
   KRAS    = as.factor(mutation_matrix[, "KRAS"]),
@@ -278,6 +292,7 @@ pheatmap(log2_tpm_2000_scaled,
          main = "Expression Heatmap - Driver Mutations")
 
 # Heatmap 3: Clinical Variables
+# Goal: visualize whether clusters differ in clinical features
 annotation_clinical <- data.frame(
   Cluster = factor(kmeans_2000$k3$cluster),
   Stage   = as.factor(clinical_annotation$Stage),
@@ -313,3 +328,4 @@ pheatmap(log2_tpm_2000_scaled,
          main = "Expression Heatmap - Clinical Variables")
 ```
 
+The expression heatmaps reveal that Cluster 2 corresponds predominantly to the Collisson Exocrine and Moffitt Basal subtypes, while Cluster 3 is enriched for Classical patients. Driver gene mutations and clinical variables show no strong cluster-specific enrichment, suggesting that the identified clusters primarily reflect transcriptional subtype differences rather than mutational or clinical stratification.
