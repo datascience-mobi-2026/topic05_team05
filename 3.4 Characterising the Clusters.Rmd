@@ -1,0 +1,248 @@
+---
+title: "3.4 Characterising the Clusters"
+author: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
+output: html_document
+---
+
+## 1. Differential Expression Between Clusters
+
+### 1.1 Identifying Cluster Marker Genes
+
+To characterize the biological identity of each cluster, differential expression analysis was performed by comparing samples belonging to a given cluster against all remaining patients. Gene expression differences were assessed using the Wilcoxon rank-sum test, a non-parametric method suitable for gene expression data, which often deviates from a normal distribution. For each gene, both statistical significance (p-value) and effect size were evaluated. While the p-value reflects how likely an observed difference is due to chance, the effect size describes the magnitude and direction of the expression difference and therefore its biological relevance.
+Expression values were log2-transformed prior to analysis, which is commonly used in transcriptomic studies to compress the range of expression values and make differences more symmetric and interpretable. However, since the data were additionally z-score scaled, the reported effect size does not represent a true log2 fold change. Instead, it reflects differences in standardized expression levels between the cluster and all other samples.
+Positive effect sizes indicate higher relative expression within a cluster, whereas negative values indicate lower expression. Genes with large absolute effect sizes may therefore serve as cluster-specific marker genes and help define the molecular identity of each cluster.
+
+```{r differential_expression}
+# 1. Function to compare differential expression in a given cluster against remaining samples
+# expr_matrix: log2_tpm_2000_scaled (gene x patient expression matrix)
+# cluster_labels: k-means cluster assignment per patient
+# target_cluster: the cluster we are testing ("1", "2", or "3")
+
+run_DE <- function(expr_matrix, cluster_labels, target_cluster) {
+  in_cluster  <- cluster_labels == target_cluster   # patients in this cluster
+  out_cluster <- cluster_labels != target_cluster    # all other patients
+  p_values <- apply(expr_matrix, 1, function(gene_expression) {
+    wilcox.test(gene_expression[in_cluster], 
+                gene_expression[out_cluster])$p.value 
+  }) # Run a Wilcoxon test for every gene (row) comparing the two groups; apply loops over all 2000 genes and returns one p-value per gene
+  
+  effect_size <- apply(expr_matrix, 1, function(gene_expression) {
+    mean(gene_expression[in_cluster]) - mean(gene_expression[out_cluster])
+  }) # Effect size: difference in mean expression between the two groups
+  
+  p_adj <- p.adjust(p_values, method = "BH") # FDR correction (Benjamini-Hochberg): Since we test 2000 genes at once, some genes will appear significant just by chance; p.adjust() controls the proportion of false positives
+  
+  data.frame(
+  gene    = rownames(expr_matrix),
+  effect_size  = effect_size,
+  p_value = p_values,
+  p_adj   = p_adj
+  )} # Combine results into one data frame (one row per gene)
+
+# 2. Run differential expression for each of the 3 clusters
+cluster_labels <- kmeans_2000$k3$cluster
+
+DE_cluster1 <- run_DE(log2_tpm_2000_scaled, cluster_labels, target_cluster = 1)
+DE_cluster2 <- run_DE(log2_tpm_2000_scaled, cluster_labels, target_cluster = 2)
+DE_cluster3 <- run_DE(log2_tpm_2000_scaled, cluster_labels, target_cluster = 3)
+
+# 3. Check how many genes are significantly differentially expressed (p_adj < 0.05)
+sum(DE_cluster1$p_adj < 0.05)
+sum(DE_cluster2$p_adj < 0.05)
+sum(DE_cluster3$p_adj < 0.05)
+```
+To identify robust cluster marker genes (significant + biologically meaningful effect size), we additionally applied an effect size filter (|effect size| > 1) to ensure that selected genes show biologically meaningful expression differences.
+
+```{r marker_genes}
+# 1. Filter for significant genes with a biologically meaningful effect size
+top_markers_cluster1 <- DE_cluster1[DE_cluster1$p_adj < 0.05 & abs(DE_cluster1$effect_size) > 1, ]
+top_markers_cluster1 <- top_markers_cluster1[order(abs(top_markers_cluster1$effect_size), decreasing = TRUE), ]
+nrow(top_markers_cluster1)
+
+top_markers_cluster2 <- DE_cluster2[DE_cluster2$p_adj < 0.05 & abs(DE_cluster2$effect_size) > 1, ]
+top_markers_cluster2 <- top_markers_cluster2[order(abs(top_markers_cluster2$effect_size), decreasing = TRUE), ]
+nrow(top_markers_cluster2)
+
+top_markers_cluster3 <- DE_cluster3[DE_cluster3$p_adj < 0.05 & abs(DE_cluster3$effect_size) > 1, ]
+top_markers_cluster3 <- top_markers_cluster3[order(abs(top_markers_cluster3$effect_size), decreasing = TRUE), ]
+nrow(top_markers_cluster3)
+
+# 2. Split into up- and downregulated genes per cluster
+# positive effect_size: higher expression in this cluster (upregulated)
+# negative effect_size: lower expression in this cluster (downregulated)
+up_cluster1   <- top_markers_cluster1[top_markers_cluster1$effect_size > 0, ]
+down_cluster1 <- top_markers_cluster1[top_markers_cluster1$effect_size < 0, ]
+
+up_cluster2   <- top_markers_cluster2[top_markers_cluster2$effect_size > 0, ]
+down_cluster2 <- top_markers_cluster2[top_markers_cluster2$effect_size < 0, ]
+
+up_cluster3   <- top_markers_cluster3[top_markers_cluster3$effect_size > 0, ]
+down_cluster3 <- top_markers_cluster3[top_markers_cluster3$effect_size < 0, ]
+
+# 3. Check how many up- vs downregulated marker genes per cluster
+nrow(up_cluster1)
+nrow(down_cluster1)
+
+nrow(up_cluster2)
+nrow(down_cluster2)
+
+nrow(up_cluster3)
+nrow(down_cluster3)
+```
+Since the expression matrix uses Ensembl gene IDs (e.g. ENSG00000160791.13) rather than common gene symbols, we map each ID to its corresponding gene name using the gene annotation stored in the original SummarizedExperiment object (data_se). This allows us to identify well-known PAAD marker genes among our cluster-specific marker genes and interpret the biological identity of each cluster.
+
+```{r marker_names}
+# 1. Extract gene annotation as a data frame from the SummarizedExperiment (data_se) object
+gene_annotation <- as.data.frame(rowData(data_se))
+
+# 2. Turn Ensembl gene ID into readable gene name
+# match() finds, for each input ID, the corresponding row in the annotation and returns the matching gene_name
+ensembl_to_symbol <- function(ensembl_ids, annotation) {
+  matched_rows <- match(ensembl_ids, annotation$gene_id)
+  annotation$gene_name[matched_rows]
+}
+
+# 3. Apply the mapping to all relevant data frames
+top_markers_cluster1$gene_name <- ensembl_to_symbol(top_markers_cluster1$gene, gene_annotation)
+top_markers_cluster2$gene_name <- ensembl_to_symbol(top_markers_cluster2$gene, gene_annotation)
+top_markers_cluster3$gene_name <- ensembl_to_symbol(top_markers_cluster3$gene, gene_annotation)
+
+up_cluster1$gene_name   <- ensembl_to_symbol(up_cluster1$gene, gene_annotation)
+down_cluster1$gene_name <- ensembl_to_symbol(down_cluster1$gene, gene_annotation)
+
+up_cluster2$gene_name   <- ensembl_to_symbol(up_cluster2$gene, gene_annotation)
+down_cluster2$gene_name <- ensembl_to_symbol(down_cluster2$gene, gene_annotation)
+
+up_cluster3$gene_name   <- ensembl_to_symbol(up_cluster3$gene, gene_annotation)
+down_cluster3$gene_name <- ensembl_to_symbol(down_cluster3$gene, gene_annotation)
+
+# 4. Check result
+head(top_markers_cluster1[, c("gene", "gene_name", "effect_size")], 10)
+head(top_markers_cluster2[, c("gene", "gene_name", "effect_size")], 10)
+head(top_markers_cluster3[, c("gene", "gene_name", "effect_size")], 10)
+```
+
+
+Cluster 1 is characterized by a large number of upregulated genes (n=324) with almost no downregulated genes, suggesting a distinct active transcriptional program. In contrast, Cluster 2 shows the opposite pattern, with the majority of marker genes downregulated (n=1188) relative to the rest of the cohort. This is also consistent with its strong separation observed in the UMAP and PCA plots. Cluster 3 shows a more balanced distribution of up- and downregulated genes, indicating that fewer genes drive its distinction from the remaining patients.
+
+It is important to note that these numbers are based on the 2000 HVGs used for clustering, not the full transcriptome. A few hundred genes passing the significance and effect size thresholds is therefore not unexpected and does not imply that all of these genes are true biological marker genes. Many may simply reflect the variability that was already selected for during HVG selection. Stronger candidates for true marker genes are genes with the largest effect sizes. Given the small size of Cluster 2, these results should also be interpreted with some caution, as Wilcoxon tests on small sample sizes can be less stable.
+
+Looking at the top marker genes by effect size, cluster 1 is dominated by immune cell-associated genes (e.g. PTPRC/CD45, CCR5, IKZF1, HCLS1), suggesting a transcriptional program enriched for immune infiltration. The top downregulated genes of cluster 2 include several genes involved in epithelial cell-matrix adhesion and extracellular matrix organization (e.g. LAMB3, ITGB6, ANXA3), pointing toward reduced epithelial/ECM activity relative to the other clusters. The top markers of cluster 3 (e.g. PTK6, PKP3, MST1R) are more directly associated with epithelial differentiation and growth factor signaling, commonly altered in carcinomas. Together, these patterns suggest that the three clusters may reflect differences in immune infiltration and epithelial differentiation state rather than a single dominant oncogenic driver gene.
+
+### 1.2 Volcano Plots
+
+To visualize the differential expression results across the full set of 2000 HVGs, we generate a volcano plot for each cluster. Genes are plotted by their effect size (x-axis) against the negative log10 adjusted p-value (y-axis), allowing us to simultaneously assess the magnitude and statistical significance of expression differences. Genes passing both the significance and effect size thresholds are highlighted in red (upregulated) or blue (downregulated), and the top marker genes by effect size are labeled.
+
+```{r volcano_plot}
+library(ggplot2)
+library(ggrepel) # for non-overlapping gene labels
+
+# 1. Function to create a volcano plot for one cluster
+plot_volcano <- function(DE_result, cluster_name, effect_threshold = 1, p_threshold = 0.05, n_labels = 10) {
+  
+  # Classify each gene as up, down, or not significant based on the same thresholds used to define marker genes
+  DE_result$direction <- "Not significant"
+  DE_result$direction[DE_result$p_adj < p_threshold & DE_result$effect_size > effect_threshold]  <- "Upregulated"
+  DE_result$direction[DE_result$p_adj < p_threshold & DE_result$effect_size < -effect_threshold] <- "Downregulated"
+  
+  # Select top genes (by effect size) to label in the plot
+  top_genes <- DE_result[DE_result$direction != "Not significant", ]
+  top_genes <- top_genes[order(-abs(top_genes$effect_size)), ][1:n_labels, ]
+  
+  ggplot(DE_result, aes(x = effect_size, y = -log10(p_adj), color = direction)) +
+    geom_point(alpha = 0.6, size = 1.5) +
+    scale_color_manual(values = c("Upregulated" = "firebrick",
+                                  "Downregulated" = "steelblue",
+                                  "Not significant" = "grey80")) +
+    geom_vline(xintercept = c(-effect_threshold, effect_threshold), linetype = "dashed", color = "grey40") +
+    geom_hline(yintercept = -log10(p_threshold), linetype = "dashed", color = "grey40") +
+    geom_text_repel(data = top_genes, aes(label = gene_name), 
+                    size = 3, max.overlaps = 15, show.legend = FALSE) +
+    theme_minimal() +
+    labs(
+      title = paste0("Volcano plot - ", cluster_name, " vs. rest"),
+      x = "Effect size (scaled expression difference)",
+      y = "-log10(adjusted p-value)",
+      color = "Direction"
+    )
+}
+
+# 2, Apply to each cluster
+plot_volcano(DE_cluster1, "Cluster 1")
+plot_volcano(DE_cluster2, "Cluster 2")
+plot_volcano(DE_cluster3, "Cluster 3")
+```
+The volcano plots visually confirm the asymmetric expression patterns observed previously: Cluster 1 shows an almost exclusively upregulated profile dominated by immune-related genes, Cluster 2 is characterized by widespread downregulation relative to the rest of the cohort, and Cluster 3 displays a more symmetric and balanced distribution of up- and downregulated genes.
+
+## 2. Over-representation analysis (ORA)
+
+To determine whether the marker genes identified for each cluster reflect a coherent biological program, we perform over-representation analysis (ORA) against the MSigDB Hallmark gene sets. MSigDB (Molecular Signatures Database) is a widely used, curated collection of gene sets representing well-defined biological states and processes (e.g. inflammatory response, EMT, hypoxia); the Hallmark collection condenses these into 50 representative gene sets. ORA tests whether a cluster's marker gene list contains significantly more genes from a given Hallmark gene set than expected by chance, translating each cluster's gene list into an interpretable biological program.
+
+```{r install_ora_packages, eval=FALSE}
+# 1. Install and load required packages
+if (!require("clusterProfiler", quietly = TRUE))
+  BiocManager::install("clusterProfiler")
+if (!require("msigdbr", quietly = TRUE))
+  BiocManager::install("msigdbr")
+if (!require("org.Hs.eg.db", quietly = TRUE))
+  BiocManager::install("org.Hs.eg.db")
+```
+
+```{r ora_analysis}
+library(clusterProfiler)
+library(msigdbr)
+library(org.Hs.eg.db)
+
+# 2. Retrieve MSigDB Hallmark gene sets for human (Hallmark gene sets summarize well-defined biological processes into 50 curated gene sets)
+hallmark_sets <- msigdbr(species = "Homo sapiens", collection = "H")
+
+# enricher() needs a simple two-column reference table: gene set name and the gene symbols belonging to it
+hallmark_t2g <- hallmark_sets[, c("gs_name", "gene_symbol")]
+
+# 3. Function to test whether a cluster's marker genes are significantly over-represented in any Hallmark gene set, compared to what would be expected by chance
+run_ORA <- function(gene_list, term2gene) {
+  enricher(
+    gene          = gene_list,    # cluster's upregulated marker genes
+    TERM2GENE     = term2gene,    # Hallmark gene set reference
+    pAdjustMethod = "BH",         # FDR correction across all gene sets tested
+    pvalueCutoff  = 0.05
+  )
+}
+
+# 4. Run ORA separately for each cluster's upregulated genes
+ora_cluster1 <- run_ORA(up_cluster1$gene_name, hallmark_t2g)
+ora_cluster2 <- run_ORA(up_cluster2$gene_name, hallmark_t2g)
+ora_cluster3 <- run_ORA(up_cluster3$gene_name, hallmark_t2g)
+
+# 5. Inspect results
+# GeneRatio: how many marker genes fall into this gene set, out of all tested marker genes
+# p.adjust: FDR-corrected significance of the enrichment
+# geneID: which marker genes specifically belong to this gene set
+head(as.data.frame(ora_cluster1))
+head(as.data.frame(ora_cluster2))
+head(as.data.frame(ora_cluster3))
+```
+
+**Cluster 1 - Enriched Pathways**
+- Allograft Rejection: genes involved in immune-mediated transplant rejection (T-cell activation, antigen recognition); high enrichment indicates strong immune cell activity/infiltration in the tumor
+- KRAS Signaling Up: genes typically upregulated when the KRAS pathway is active; central to PAAD biology since KRAS is mutated in the vast majority of patients
+- Inflammatory Response: general inflammation-related genes (cytokines, immune cell recruitment)
+- Epithelial Mesenchymal Transition (EMT): genes describing the loss of epithelial polarity and increased cell motility/invasiveness; relevant for tumor invasion and metastasis
+- Complement: genes of the complement system, part of the innate immune response (marks pathogens/cells for destruction)
+- Interferon Gamma Response: genes activated in response to interferon-γ, mainly released by T-cells/NK-cells; promotes immune activation
+
+Cluster 1 reflects strong immune activity, inflammation, and a mild EMT signature.
+
+**Cluster 2 - Enriched Pathways**
+- Pancreas Beta Cells: genes specifically active in insulin-producing beta cells of the pancreas (endocrine cells, not the exocrine/ductal cells from which PAAD typically arises)
+- Hedgehog Signaling: a developmental signaling pathway important for cell differentiation, frequently dysregulated in cancer, including pancreatic cancer
+- Spermatogenesis: genes normally active during sperm production; sometimes reactivated in cancer as "cancer-testis antigens" (genes typically restricted to germ cells but re-expressed in tumors)
+- KRAS Signaling Up: see above
+
+Cluster 2 reflects an endocrine/neuroendocrine differentiation program rather than classical ductal PAAD biology.
+
+**Cluster 3 - Enriched Pathways**
+- Estrogen Response Early: despite the name, this gene set is not primarily about estrogen biology in PAAD; it contains genes for epithelial cell-cell junctions and cell polarity (tight junctions: TJP3, MUC1, ELF3, SFN), which more broadly serve as markers of well-differentiated, epithelial states
+- Estrogen Response Late: similarly composed of tight junction/epithelial differentiation genes (TJP3, PKP3, GJB3)
+
+Cluster 3 reflects a well-differentiated, epithelial phenotype, consistent with the Classical subtype.
