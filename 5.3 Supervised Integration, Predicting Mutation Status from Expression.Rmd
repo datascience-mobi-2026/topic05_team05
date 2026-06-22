@@ -169,6 +169,71 @@ TP53: strong, TP53 loss affects hundreds of target genes
 SMAD4: just below the 0.75 threshold, still well above random chance. might be because SMAD4 is involved in a late stage metastasis pathway and maybe transcriptomic signal might be quieter 
 
 
+#Top predictive genes Extraction
+The genes with the largest non-zero coefficients are the strongest expression predictors of mutation status.
+(meaning the larger the value, the stronger that gene's contribution to the prediction)
+The coefficients are the weight the elastic net model assigned to each gene. 
+Positive: higher expression of this gene, most likely the patient is mutated 
+Negative: higher expression of this gene, most likely the patient is wildtype (not mutated)
+
+```{r}
+# For each gene, we extract the coefficients at the best lambda (reminder: lambda=how strict the model runs = penalty parameter). This package does this automatically 
+for (gene in driver_genes) {
+  cat("\nTop expression predictors for", gene, "mutation:\n")
+  
+  cv_fit <- auc_results[[gene]]
+  
+  # Getting coefficients at lambda with best AUC
+  coefs <- coef(cv_fit, s = "lambda.min") #here the cv.glmnet chooses best lambda, the one which maximized predictive performance 
+  coefs_df <- as.data.frame(as.matrix(coefs))
+  coefs_df$gene <- rownames(coefs_df)
+  colnames(coefs_df)[1] <- "coefficient"
+  
+  # Removing intercept and zero coefficients. Those were decided to add no useful information by the model
+  coefs_df <- coefs_df[coefs_df$coefficient != 0 & 
+                        coefs_df$gene != "(Intercept)", ]
+  
+  # Sorting by absolute coefficient size
+  coefs_df <- coefs_df[order(abs(coefs_df$coefficient), decreasing = TRUE), ]
+  
+  print(head(coefs_df, 10))
+}
+```
+#Interpretation of each result: 
+we will compare our results to overall known information, matching those with literature
+
+#KRAS: 
+NMU: Neuromedin U ia a peptide hormone associated with RAS pathway activation and tumour growth signalling
+
+MUC5AC: one of the top known predictors of KRAS mutations and driven by G12 mutations, which turns out to also be the most prevalent one in our dataset (see 5.1)
+
+CGB8: normally a pregnacy-related hormone subunit but known to act as an autocrine growth factor to boost cell proliferation in poorly differenciated carzinomas
+
+
+#TP53
+has the highest values overall, makes biological sense since TP53 directly regulates hundreds of target genes so its loss produces a very strong and consistent transcriptional signature.
+LINC02253: long non-coding RNA, acting as a structural scaffold for mutant p53 transcriptional complexes.most likely a dirct target of p53 
+
+FABP6: fatty acid binding protein 6, involved in lipid metabolism.  TP53 loss is known to alter fatty acid metabolism in cancer cells, and FABP6 dysregulation is consistent with the metabolic consequences of p53 inactivation.
+
+
+#CDKN2A
+CDKN2A: already important enough to count as a driver, its expression directly predicts its own mutation. When CDKN2A is homozygously deleted it cannot be expressed, so low CDKN2A expression strongly predicts deletion.
+
+goes along with MIR31HG and CDKN2B - neighboring CDKN2A, so often found codeleted. both can be see to represent a deep deletion as seen in 2.4
+
+SH3PXD2A.AS1: modulate SH3PXD2A/TKS5 levels, regulate invadosome formation, ECM degradation, and ROS-mediated signaling. Mutations affecting PX or SH3 domains disrupt this scaffolding role, leading to impaired invasion or alternatively dysregulated cytoskeletal remodeling/ can exacerbate invasive or proliferative phenotypes, contributing to malignancy progression 
+
+
+#SMAD4
+CLDN9: Claudin 9, a tight junction protein maintaining epithelial barrier integrity. SMAD4 loss triggers phenotypic changes in PDAC cells including alterations in epithelial architecture, so reduced claudin expression in SMAD4-mutant tumours reflects disruption of epithelial tight junctions during tumour progression
+
+CSF2: colony stimulating factor 2, an immune signaling cytokine. SMAD4 loss is associated with poor tumour immunogenicity and reduced T-cell infiltration in paad, with SMAD4-deficient tumors showing reduced chemokine expression involved in T-cell recruitment.
+
+CA12: carbonic anhydrase 12, known TGF-ß responsive gene. 
+SMAD4 plays a crucial role in canonical TGF-β signalling — TGF-β ligand binding leads to phosphorylation of SMAD2 and SMAD3, which bind SMAD4 to form a transcriptional complex regulating cell cycle progression and extracellular matrix protein expression.
+
+
 
 same again, but now we are looking at all the 60,000 genes, not only the top 2000. will it change the results? 
 ```{r}
