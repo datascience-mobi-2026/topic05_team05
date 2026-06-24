@@ -20,7 +20,7 @@ knitr::opts_chunk$set(
 
 ### 1.1 Identifying Cluster Marker Genes
 
-To characterize the biological identity of each cluster, we perform differential expression analysis by comparing samples belonging to a given cluster against all remaining patients. Gene expression differences are investigated using the Wilcoxon rank-sum test (non-parametric method) since gene expression data often deviates from a normal distribution. For each gene, both statistical significance (p-value) and effect size are evaluated. While the p-value reflects how likely an observed difference is due to chance, the effect size describes the magnitude and direction of the expression difference and therefore its biological relevance.
+To characterize the biological identity of each cluster, we perform differential expression analysis by comparing samples belonging to a given cluster against all remaining patients. Gene expression differences are investigated using the Wilcoxon rank-sum test (non-parametric method) since gene expression data often deviates from a normal distribution. For each gene, both statistical significance (p-value) and effect size are evaluated. While the p-value reflects how likely an observed difference is due to chance (significance), the effect size describes the magnitude and direction of the expression difference and therefore its biological relevance.
 Expression values were log2-transformed in a previous markdown file (3.1). Since the data were additionally z-score scaled, the reported effect size does not represent a true log2 fold change, which is commonly used for effect size. Instead, it reflects differences in standardized expression levels between the cluster and all other samples.
 Positive effect sizes indicate higher relative expression within a cluster, whereas negative values indicate lower expression. Genes with large absolute effect sizes may therefore serve as cluster-specific marker genes and help define the molecular identity of each cluster.
 
@@ -36,13 +36,13 @@ run_DE <- function(expr_matrix, cluster_labels, target_cluster) {
   p_values <- apply(expr_matrix, 1, function(gene_expression) {
     wilcox.test(gene_expression[in_cluster], 
                 gene_expression[out_cluster])$p.value 
-  }) # Run a Wilcoxon test for every gene (row) comparing the two groups; apply loops over all 2000 genes and returns one p-value per gene
+  }) # Run a Wilcoxon test for every gene (row) comparing the two groups; apply() loops over all 2000 genes and returns one p-value per gene
   
   effect_size <- apply(expr_matrix, 1, function(gene_expression) {
     mean(gene_expression[in_cluster]) - mean(gene_expression[out_cluster])
   }) # Effect size: difference in mean expression between the two groups
   
-  p_adj <- p.adjust(p_values, method = "BH") # FDR correction (Benjamini-Hochberg): Since we test 2000 genes at once, some genes will appear significant just by chance; p.adjust() controls the proportion of false positives
+  p_adj <- p.adjust(p_values, method = "BH") # false discovery rate (FDR) correction (Benjamini-Hochberg): Since we test 2000 genes at once, some genes will appear significant just by chance; p.adjust() controls the proportion of false positives
   
   data.frame(
   gene    = rownames(expr_matrix),
@@ -66,7 +66,7 @@ sum(DE_cluster3$p_adj < 0.05)
 To identify robust cluster marker genes (significant + biologically meaningful effect size), we additionally applied an effect size filter (|effect size| > 1) to ensure that selected genes show biologically meaningful expression differences.
 
 ```{r marker_genes}
-# 1. Filter for significant genes with a biologically meaningful effect size
+# 1. Filter for significant genes with a biologically meaningful effect size (p_adj < 0.05 & effect_size > 1)
 top_markers_cluster1 <- DE_cluster1[DE_cluster1$p_adj < 0.05 & abs(DE_cluster1$effect_size) > 1, ]
 top_markers_cluster1 <- top_markers_cluster1[order(abs(top_markers_cluster1$effect_size), decreasing = TRUE), ]
 nrow(top_markers_cluster1)
@@ -101,14 +101,14 @@ nrow(down_cluster2)
 nrow(up_cluster3)
 nrow(down_cluster3)
 ```
-Since the expression matrix uses Ensembl gene IDs (e.g. ENSG00000160791.13) rather than common gene symbols, we map each ID to its corresponding gene name using the gene annotation stored in the original SummarizedExperiment object (data_se). This allows us to identify well-known PAAD marker genes among our cluster-specific marker genes and interpret the biological identity of each cluster.
+Since the expression matrix uses gene IDs (e.g. ENSG00000160791.13) rather than common gene names, we map each ID to its corresponding gene name using the gene annotation stored in the original SummarizedExperiment object (data_se). This allows us to identify well-known PAAD marker genes among our cluster-specific marker genes and interpret the biological identity of each cluster.
 
 ```{r marker_names}
 # 1. Extract gene annotation as a data frame from the SummarizedExperiment (data_se) object
 gene_annotation <- as.data.frame(rowData(data_se))
 
-# 2. Turn Ensembl gene ID into readable gene name
-# match() finds, for each input ID, the corresponding row in the annotation and returns the matching gene_name
+# 2. Turn gene ID into readable gene name
+# match() finds for each input ID the corresponding row in the annotation and returns the matching gene name
 ensembl_to_symbol <- function(ensembl_ids, annotation) {
   matched_rows <- match(ensembl_ids, annotation$gene_id)
   annotation$gene_name[matched_rows]
@@ -344,43 +344,45 @@ ggplot(diagnosis_df, aes(x = cluster, fill = diagnosis_group)) +
 
 ## 3. Mutation Frequency Enrichment Between Clusters
 
-To investigate whether specific genes are more frequently mutated within a particular cluster, we test the mutation frequency of the 30 most commonly mutated genes in the cohort against each cluster, using Fisher's Exact Test. For each gene, a 2x2 contingency table is built comparing patients in a given cluster against all other patients, with respect to mutation status. Fisher's Exact Test is well suited here because the data are binary (mutated/not mutated) and several genes have relatively low mutation counts, where the test's exact calculation is more reliable than an approximation such as the chi-squared test. Since we test multiple genes simultaneously, we again apply Benjamini-Hochberg correction to control the false discovery rate.
+To investigate whether specific genes are more frequently mutated within a particular cluster, we test the mutation frequency of the 30 most commonly mutated genes in the cohort against each cluster using Fisher's Exact Test. For each gene, a 2x2 contingency table is built comparing patients in a given cluster against all other patients, with respect to mutation status. Fisher's Exact Test is well suited here because the data are binary (mutated/not mutated) and several genes have relatively low mutation counts, where the test's exact calculation is more reliable than an approximation such as the chi-squared test. Since we test multiple genes simultaneously, we again apply Benjamini-Hochberg correction to control the FDR.
+
+2x2 contingency table:
+```
+             mutated   not mutated
+in cluster      a            b
+out cluster     c            d
+
+```
 
 ```{r mutation_frequency_enrichment}
 # 1. Identify the 30 most frequently mutated genes in the cohort
-gene_mutation_counts <- table(maf_data$Hugo_Symbol)
+gene_mutation_counts <- table(maf_data$Hugo_Symbol) # maf_data has one row per mutation, so counting Hugo_Symbol gives the number of mutations found per gene
 top30_genes <- names(sort(gene_mutation_counts, decreasing = TRUE))[1:30]
 
 # 2. Build a binary mutation matrix (patients x top 30 genes)
-# 1 = mutated, 0 = not mutated, matched to the expression matrix patient order (see 3.3 file)
+# shorten IDs so MAF and expression barcodes match
 maf_ids <- substr(maf_data$Tumor_Sample_Barcode, 1, 12)
 exp_ids <- substr(colnames(log2_tpm_2000_scaled), 1, 12)
 
+# for each gene: 1 if patient has a mutation, 0 if not (see also 3.3)
 top30_mutation_matrix <- sapply(top30_genes, function(gene) {
   mutated_patients <- unique(maf_ids[maf_data$Hugo_Symbol == gene])
   as.integer(exp_ids %in% mutated_patients)
 })
 rownames(top30_mutation_matrix) <- colnames(log2_tpm_2000_scaled)
 
-# 3. Function to test mutation frequency enrichment for one gene in one cluster
-# gene_mutation_status: 0/1 vector, one value per patient
-# cluster_labels: k-means cluster assignment per patient
-# target_cluster: the cluster we are testing ("1", "2", or "3")
+# 3. Fisher's Exact Test for one gene in one cluster vs. rest
 test_mutation_enrichment <- function(gene_mutation_status, cluster_labels, target_cluster) {
   
   in_cluster  <- cluster_labels == target_cluster
   out_cluster <- cluster_labels != target_cluster
   
-  # 2x2 contingency table:
-  #              mutated   not mutated
-  # in cluster      a            b
-  # out cluster      c            d
   contingency_table <- matrix(c(
-    sum(gene_mutation_status[in_cluster] == 1),   # a
-    sum(gene_mutation_status[in_cluster] == 0),   # b
-    sum(gene_mutation_status[out_cluster] == 1),  # c
-    sum(gene_mutation_status[out_cluster] == 0)   # d
-  ), nrow = 2, byrow = TRUE)
+    sum(gene_mutation_status[in_cluster] == 1),   
+    sum(gene_mutation_status[in_cluster] == 0),   
+    sum(gene_mutation_status[out_cluster] == 1),  
+    sum(gene_mutation_status[out_cluster] == 0) 
+  ), nrow = 2, byrow = TRUE) # The contingency table is filled row-wise (see example above)
   
   test <- fisher.test(contingency_table)
   
@@ -398,7 +400,7 @@ run_enrichment_for_cluster <- function(target_cluster) {
   
   results <- as.data.frame(results)
   results$gene  <- top30_genes
-  results$p_adj <- p.adjust(results$p_value, method = "BH")
+  results$p_adj <- p.adjust(results$p_value, method = "BH") # FDR correction (Benjamini-Hochberg)
   
   results[, c("gene", "p_value", "p_adj", "odds_ratio")]
 }
@@ -411,5 +413,186 @@ mutation_enrichment_cluster3 <- run_enrichment_for_cluster(3)
 mutation_enrichment_cluster1[mutation_enrichment_cluster1$p_adj < 0.05, ]
 mutation_enrichment_cluster2[mutation_enrichment_cluster2$p_adj < 0.05, ]
 mutation_enrichment_cluster3[mutation_enrichment_cluster3$p_adj < 0.05, ]
+```
+
+The odds ratio indicates the direction and strength of mutation enrichment. Values above 1 mean a mutation is more common in that cluster, values below 1 mean it is less common. Moreover, the further the odds ratio is from 1, the stronger the difference (in either direction).
+It is striking that, out of all 30 tested genes, only the known PAAD driver genes (KRAS, TP53, SMAD4, CDKN2A) come out as significant and that the direction and number of significant genes differs by cluster. Cluster 1 shows significantly reduced KRAS mutation frequency, Cluster 2 shows significantly reduced frequency for both KRAS and TP53, while Cluster 3 shows significantly increased mutation frequency for all four driver genes. Notably, the odds ratio for TP53 in Cluster 2 is exactly 0, reflecting the complete absence of TP53 mutations among the 11 patients in this cluster. While the small sample size of Cluster 2 makes such extreme values statistically less stable, this finding is consistent with the established mutational landscape of pancreatic neuroendocrine tumors, where TP53 mutations are characteristic of the more aggressive neuroendocrine carcinoma subtype rather than typical, well-differentiated neuroendocrine tumors, in which mutations in genes such as ATRX, DAXX, or MEN1 are more common instead (Tanaka et al., 2022). This indicates that only Cluster 3 reflects the classical, driver-mutation-rich PAAD profile, whereas both Cluster 1 and Cluster 2 are depleted for these driver mutations relative to the rest of the cohort, with Cluster 2 showing the most extreme depletion.
+To compare this enrichment pattern across all 30 genes and clusters at once, we visualize the odds ratios as a heatmap.
+
+```{r odds_ratio_heatmap}
+# 1. Combine odds ratios from all three clusters into one data frame
+# log2() makes odds ratios symmetric around 0 (increased and decreased mutation frequency are equally easy to compare visually); by adding 0.01 as a small constant, we prevent that information for genes with an odds ratio of 0 is lost  
+odds_ratio_matrix <- data.frame(
+  Cluster1 = log2(mutation_enrichment_cluster1$odds_ratio + 0.01),
+  Cluster2 = log2(mutation_enrichment_cluster2$odds_ratio + 0.01),
+  Cluster3 = log2(mutation_enrichment_cluster3$odds_ratio + 0.01)
+)
+rownames(odds_ratio_matrix) <- mutation_enrichment_cluster1$gene
+
+# 2. Order genes by their odds ratio in Cluster 3 with the highest first (enrichment pattern is easier to read at first glance)
+odds_ratio_matrix <- odds_ratio_matrix[order(odds_ratio_matrix$Cluster3, decreasing = TRUE), ]
+
+# 3. Mark significant gene/cluster combinations with "*"
+p_adj_matrix <- data.frame(
+  Cluster1 = mutation_enrichment_cluster1$p_adj,
+  Cluster2 = mutation_enrichment_cluster2$p_adj,
+  Cluster3 = mutation_enrichment_cluster3$p_adj
+)
+rownames(p_adj_matrix) <- mutation_enrichment_cluster1$gene
+p_adj_matrix <- p_adj_matrix[rownames(odds_ratio_matrix), ]
+
+significance_labels <- ifelse(p_adj_matrix < 0.05, "*", "") # significant genes are labeled with *
+
+# 4. Plot heatmap
+pheatmap(odds_ratio_matrix,
+         display_numbers = significance_labels,
+         cluster_rows    = FALSE,
+         cluster_cols    = FALSE,
+         color           = colorRampPalette(c("blue", "white", "red"))(100),
+         main            = "Mutation enrichment (log2 odds ratio) per cluster\n* = p_adj < 0.05")
+```
+
+Beyond the four significant driver genes, the heatmap reveals a wider pattern across nearly all 30 tested genes. Cluster 2 is almost entirely blue, while Cluster 3 is almost entirely red, even for genes that do not reach statistical significance individually. Cluster 1 shows an intermediate, more mixed pattern, but tends towards blue for several genes as well, suggesting a mutation frequency below the cohort average, though less pronounced than in Cluster 2. This suggests a difference in overall tumor mutational burden between the clusters, with Cluster 2 displaying a much lower mutation rate consistent with neuroendocrine tumor biology, Cluster 1 showing a moderately reduced mutation rate, and Cluster 3 showing a higher overall mutational load consistent with the classical PAAD subtype. These differences raise the question of whether copy number alteration (CNA) burden also differs between clusters since both metrics reflect genomic instability.
+
+## 4. Copy Number Alteration (CNA) Burden Between Clusters
+
+Having observed differences in driver gene mutation frequency between clusters, we now investigate whether the clusters also differ in their overall copy number alteration (CNA) burden. CNA burden quantifies the extent of large-scale genomic instability in a tumor, independent of specific point mutations, and is often used as an indicator of tumor aggressiveness. We calculate, for each patient, the number of genes affected by a copy number gain or loss using the GISTIC thresholded data, and compare this burden between clusters using the Wilcoxon rank-sum test, consistent with the non-parametric approach used throughout this analysis.
+
+```{r cna_burden}
+# 1. Identify which columns are actual patient columns (the first 3 columns of gistic_thresholedbygene are gene metadata, not patient data)
+patient_columns <- colnames(gistic_thresholedbygene)[-(1:3)]
+
+# 2. Calculate CNA burden per patient (count how many genes have a value that isn't 0 because than we have an amplification or deletion)
+cna_burden <- colSums(gistic_thresholedbygene[, patient_columns] != 0, na.rm = TRUE)
+
+# 3. Match patient IDs between GISTIC data and expression matrix
+# Since GISTIC barcodes use "." instead of "-" as separator, we convert them first with gsub() (only the first 12 symbols)
+gistic_ids <- substr(gsub("\\.", "-", names(cna_burden)), 1, 12)
+exp_ids    <- substr(colnames(log2_tpm_2000_scaled), 1, 12)
+
+# 4. Build a data frame combining CNA burden with cluster assignment
+cna_df <- data.frame(
+  patient_id = exp_ids,
+  cluster    = factor(kmeans_2000$k3$cluster)
+)
+# match() looks up, for each patient in our expression matrix order the corresponding CNA burden value from the GISTIC data
+cna_df$cna_burden <- cna_burden[match(cna_df$patient_id, gistic_ids)]
+
+# remove patients without GISTIC data available
+cna_df <- cna_df[!is.na(cna_df$cna_burden), ]
+
+# 5. Compare CNA burden between clusters using Wilcoxon rank sum tests
+test_cna_burden <- function(cna_df, target_cluster) {
+  in_cluster  <- cna_df$cluster == target_cluster
+  out_cluster <- cna_df$cluster != target_cluster
+  
+  test <- wilcox.test(cna_df$cna_burden[in_cluster], 
+                      cna_df$cna_burden[out_cluster])
+  
+  data.frame(
+    cluster    = target_cluster,
+    median_in  = median(cna_df$cna_burden[in_cluster]),
+    median_out = median(cna_df$cna_burden[out_cluster]),
+    p_value    = test$p.value
+  )
+}
+
+cna_results <- rbind(
+  test_cna_burden(cna_df, 1),
+  test_cna_burden(cna_df, 2),
+  test_cna_burden(cna_df, 3)
+)
+
+cna_results
+
+# 6. Visualize CNA burden per cluster
+ggplot(cna_df, aes(x = cluster, y = cna_burden, fill = cluster)) +
+  geom_boxplot(outlier.shape = NA, alpha = 0.7) +
+  geom_jitter(width = 0.15, alpha = 0.5, size = 1.5) +
+  scale_fill_manual(values = c("1" = "lightcoral", "2" = "lightgreen", "3" = "lightblue")) +
+  theme_minimal() +
+  labs(
+    title = "CNA burden per cluster",
+    x = "Cluster",
+    y = "Number of altered genes (CNA burden)",
+    fill = "Cluster"
+  )
+```
+
+CNA burden differs significantly between clusters, partially mirroring the pattern observed for point mutations. Cluster 1 shows a significantly lower CNA burden than the rest of the cohort (median 1604 vs. 7913 altered genes, p < 0.001), while Cluster 3 shows a significantly higher burden (median 7737 vs. 1945, p < 0.001), consistent with its higher mutation rate and classical PAAD driver mutation profile. Cluster 2 shows a higher median CNA burden than the rest of the cohort (11937 vs. 6047), although this difference is not statistically significant (p = 0.227), most likely because the cluster only contains 11 patients.
+This is an interesting pattern: Cluster 2 has very few point mutations in classical PAAD driver genes, but tends to have more copy number alterations. This fits with what is known about neuroendocrine tumors: they are a mixed group, where some tumors have many copy number changes (such as whole chromosome losses or extra chromosome copies) while others have very few changes and also few mutations overall (Chen et al., 2024). The high CNA burden seen in Cluster 2 may simply reflect that it contains tumors from the more genomically unstable end of this spectrum, rather than being a universal feature of all neuroendocrine tumors.
+The boxplot also shows that Cluster 1 has a bimodal pattern: many patients have almost no copy number alterations, while a smaller group has quite high values, suggesting that Cluster 1 itself may not be fully homogeneous.
+
+## 5. Clinical Variable Enrichment Between Clusters
+
+Finally, we test whether the three clusters differ in clinical characteristics, comparing tumor stage, grade, age, and sex between clusters. Categorical variables (stage, grade, sex) are compared using Fisher's Exact Test, while the continuous variable (age) is compared using the Wilcoxon rank-sum test, consistent with the non-parametric approach used throughout this analysis. An enrichment for more advanced stage or higher grade in a particular cluster would support the biological interpretation that this cluster represents a more aggressive tumor subtype.
+
+```{r clinical_variable_enrichment}
+# 1. Build a data frame with cluster assignment and clinical variables
+# matched to the same patient order as the expression matrix
+clinical_df <- data.frame(
+  patient_id = colnames(log2_tpm_2000_scaled),
+  cluster    = factor(kmeans_2000$k3$cluster),
+  stage      = sample_metadata$ajcc_pathologic_stage,
+  grade      = sample_metadata$tumor_grade,
+  age        = sample_metadata$age_at_index,
+  sex        = sample_metadata$gender
+)
+
+# 2. Function to test a categorical clinical variable (one-vs-rest)
+# uses Fisher's Exact Test on a cluster x variable contingency table
+test_categorical <- function(df, variable, target_cluster) {
+  
+  in_cluster <- ifelse(df$cluster == target_cluster, "In cluster", "Rest")
+  
+  contingency_table <- table(in_cluster, df[[variable]])
+  
+  test <- fisher.test(contingency_table, simulate.p.value = TRUE)
+  # simulate.p.value = TRUE is used because Fisher's exact test can be 
+  # computationally infeasible for tables with many categories (e.g. all stage levels)
+  
+  data.frame(cluster = target_cluster, variable = variable, p_value = test$p.value)
+}
+
+# 3. Function to test the continuous clinical variable (age) using Wilcoxon test
+test_age <- function(df, target_cluster) {
+  
+  in_cluster  <- df$cluster == target_cluster
+  out_cluster <- df$cluster != target_cluster
+  
+  test <- wilcox.test(df$age[in_cluster], df$age[out_cluster])
+  
+  data.frame(
+    cluster    = target_cluster,
+    variable   = "age",
+    median_in  = median(df$age[in_cluster], na.rm = TRUE),
+    median_out = median(df$age[out_cluster], na.rm = TRUE),
+    p_value    = test$p.value
+  )
+}
+
+# 4. Run all tests for all three clusters
+clinical_results <- rbind(
+  test_categorical(clinical_df, "stage", 1),
+  test_categorical(clinical_df, "stage", 2),
+  test_categorical(clinical_df, "stage", 3),
+  test_categorical(clinical_df, "grade", 1),
+  test_categorical(clinical_df, "grade", 2),
+  test_categorical(clinical_df, "grade", 3),
+  test_categorical(clinical_df, "sex", 1),
+  test_categorical(clinical_df, "sex", 2),
+  test_categorical(clinical_df, "sex", 3)
+)
+
+clinical_results$p_adj <- p.adjust(clinical_results$p_value, method = "BH")
+clinical_results
+
+age_results <- rbind(
+  test_age(clinical_df, 1),
+  test_age(clinical_df, 2),
+  test_age(clinical_df, 3)
+)
+age_results$p_adj <- p.adjust(age_results$p_value, method = "BH")
+age_results
 ```
 
