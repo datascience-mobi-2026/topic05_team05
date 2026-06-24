@@ -1,4 +1,134 @@
-# Team Pancreatic Adenocarcinoma 
+# Somatic Mutations In Cancer – Pancreatic Adenocarcinoma
+
+***
+
+Pancreatic cancer is a highly lethal disease with late diagnosis and poor survival. Its development is driven by genetic alterations, including somatic mutations such as single nucleotide variants, insertions and deletions, and copy number changes. In this project, we analyze somatic mutation data to characterize the mutational landscape of pancreatic cancer and interpret the results in the context of existing literature.
+
+***
+
+## Contributors
+
+This project was completed as part of the Data Analysis course in the 4th semester of the Molecular Biotechnology program at Heidelberg University.
+
+**Project group:** 5.5 - Somatic Mutations, PAAD
+
+**Supervisors:** Dr. Dr. Daniel Hübschmann, Anastasia Sedlmeier
+
+**Tutor:** Niklas Schmidt  
+
+**Members:** Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms  
+
+***
+
+## Project Description
+Pancreatic cancer is one of the most lethal cancer types worldwide. Although its incidence is relatively low compared to other cancers, it is associated with a high mortality rate. According to global cancer statistics, only a small number of cases are diagnosed each year, yet the disease accounts for a large fraction of cancer-related deaths due to its aggressive nature and late diagnosis (Dattani et al., 2024).
+
+The most common form of pancreatic cancer is pancreatic adenocarcinoma (PAAD), which accounts for approximately 85–90% of all pancreatic cancer cases. PAAD is characterized by a particularly poor prognosis, mainly because it often remains asymptomatic in early stages and therefore lacks reliable non-invasive diagnostic methods. As a consequence, around 50–60% of patients are already diagnosed at an advanced or metastatic stage, and the overall 5-year survival rate remains low at approximately 10% (Hariharan et al., 2008; Zhou et al., 2025).
+
+The development of pancreatic cancer is strongly driven by genetic alterations. These can be divided into germline mutations, which are inherited and present in all cells of the body, and somatic mutations, which are acquired during a person’s lifetime and occur only in tumor cells. Somatic mutations include different types of genomic alterations such as single nucleotide variants (SNVs), small insertions and deletions (indels), copy number abberations (CNAs) and translocations. SNVs refer to single base changes in the DNA sequence, while indels describe small insertions or deletions of nucleotides that can disrupt gene function. CNAs involve gains or losses of larger genomic regions.
+
+In this project, we focus exclusively on somatic mutations, since the available data are provided in masked format, which removes germline information to protect patient privacy and limits the analysis to tumor-specific alterations. In addition, the dataset is based on whole-exome sequencing, which restricts the analysis to coding regions of the genome and therefore does not capture potentially relevant alterations in non-coding regions. As a result, the analysis provides an incomplete but functionally relevant view of the mutational landscape (Horak et al., 2021).
+
+We investigate pancreatic cancer using publicly available data from The Cancer Genome Atlas (TCGA) that provides multi-omics datasets across many cancer types (Aaltonen et al., 2020). Specifically, we analyze the TCGA-PAAD cohort to characterize the mutational landscape and explore potential patterns across patients.
+
+***
+
+## Data structure
+To investigate the molecular landscape of pancreatic cancer, multiple data types are integrated in this analysis, covering genomic, transcriptomic, and clinical information. These complementary data layers allow a comprehensive characterization of tumor profiles across patients.
+
+The TCGA-PAAD dataset consists of 183 pancreatic cancer samples and is structured as follows:
+
+``` 
+PAAD (n=183)
+├── DNA                                     
+│   ├── SNVs & Indels                       # Somatic mutation data
+│   │   └── maf_data                        # Mutation Annotation Format file
+│   └── sCNAs                               # Somatic copy number alterations
+│       └── cnv_data                        # Gene-level copy number data
+│           ├── gistic_allbygene            # Continuous GISTIC scores
+│           └── gistic_thresholdedbygene    # Discrete GISTIC scores (-2 to +2)
+└── RNA
+    └── data_se                             # SummarizedExperiment object
+        ├── transcriptomics
+        │   └── tpm_matrix                  # Gene expression matrix
+        └── clinical annotations
+            └── sample_metadata             # Clinical annotations
+```
+Mutation annotation format (MAF) files contain SNVs and indels, which represent point mutations and short sequence alterations in tumor DNA.
+
+CNAs were derived using GISTIC (Genomic Identification of Significant Targets in Cancer), a method that identifies genomic regions that are recurrently amplified or deleted across tumor cohorts while filtering out random background noise. GISTIC summarizes these alterations at the gene level and provides both continuous scores (gistic_allbygene) and discrete values (gistic_thresholdedbygene).
+The thresholded GISTIC values range from -2 to +2, where negative values indicate deletions and positive values indicate amplifications (Mermel et al., 2011):  
+
+```
+-2 | deep deletion  
+-1 | loss  
+ 0 | no significant change (diploid)    
++1 | gain  
++2 | amplification
+```
+
+Gene expression data are provided as TPM (transcripts per million), a normalization method that accounts for sequencing depth and gene length, allowing comparison of expression levels across samples.
+
+Clinical annotations stored in sample_metadata include patient information and clinical features. 
+
+***
+
+## Project Structure
+To systematically analyze the TCGA-PAAD data, we divided the project into five complementary analytical parts. Each part addresses a specific biological level of the disease, ranging from individual mutations to patient-level patterns and predictive modeling.
+
+**Part 1: What does the somatic mutational landscape look like at the point mutation level?**  
+This part investigates the basic genetic alterations at the DNA sequence level. It focuses on identifying and characterizing somatic mutations, including their frequency, distribution, and co-occurrence patterns across patients. This provides a first overview of the mutational landscape of the tumors.
+
+**Part 2: What are the recurrent sCNAs and how do they relate to part 1?**  
+This section focuses on sCNAs. It examines which genomic regions are recurrently amplified or deleted and distinguishes between focal and broader chromosomal events. Additionally, it explores whether specific genes are both mutated and deleted, suggesting a possible “two-hit” mechanism.
+
+**Part 3: Can patients be grouped based on gene expression profiles?**  
+This part aims to identify patient subgroups based on similarities in gene expression. Highly variable genes are used to cluster patients, and the resulting groups are visualized in a low-dimensional space. The biological identity of each cluster is then investigated through differential expression and pathway enrichment analyses, while clinical annotations are used to assess whether the clusters are associated with distinct patient characteristics.
+
+**Part 4: Do genomic alterations affect gene expression?**  
+Here, the link between DNA-level alterations and RNA expression is analyzed. The goal is to determine whether mutations or copy number changes lead to altered gene expression within the same gene (cis-effects) or across many genes (trans-effects), indicating broader transcriptional changes.
+
+**Part 5: Can we use those relations to predict patients’ outcomes?**  
+The final part explores deeper relationships that are not visible through simple comparisons. It investigates whether specific mutation types are associated with distinct expression patterns and whether machine learning approaches can predict mutation status from transcriptomic data.
+
+***
+
+## Installation Requirements
+
+***
+
+## Code Overview
+The repository is structured as follows:
+
+***
+
+## Results
+
+***
+
+## References
+
+1. Aaltonen, L.A., Abascal, F., Abeshouse, A., Aburatani, H., Adams, D.J., Agrawal, N., Ahn, K.S., Ahn, S.-M., Aikata, H., Akbani, R., et al. (2020). Pan-cancer analysis of whole genomes. Nature 578, 82-93.
+2. Bailey, P., Chang, D.K., Nones, K., Johns, A.L., Patch, A.-M., Gingras, M.-C., Miller, D.K., Christ, A.N., Bruxner, T.J.C., Quinn, M.C., et al. (2016). Genomic analyses identify molecular subtypes of pancreatic cancer. Nature 531, 47-52.
+3. Collisson, E.A., Sadanandam, A., Olson, P., Gibb, W.J., Truitt, M., Gu, S., Cooc, J., Weinkle, J., Kim, G.E., Jakkula, L., et al. (2011). Subtypes of pancreatic ductal adenocarcinoma and their differing responses to therapy. Nature Medicine 17, 500-503.
+4. Dattani, S., Samborska, V., Ritchie, H., and Roser, M. (2024). Cancer deaths by type, World, 2023. https://ourworldindata.org/cancer (Accessed: 23.06.2026)
+5. Dattani, S., Samborska, V., Ritchie, H., and Roser, M. (2024). Share of population with cancer by type, World, 2023. https://ourworldindata.org/cancer (Accessed: 23.06.2026)
+6. Hariharan, D., Saied, A., and Kocher, H.M. (2008). Analysis of mortality rates for pancreatic cancer across the world. HPB 10, 58-62.
+7. Horak, P., Heining, C., Kreutzfeldt, S., Hutter, B., Mock, A., Hüllein, J., Fröhlich, M., Uhrig, S., Jahn, A., Rump, A., et al. (2021). Comprehensive Genomic and Transcriptomic Analysis for Guiding Therapeutic Decisions in Patients with Rare Cancers. Cancer Discovery 11, 2780-2795.
+8. Liberzon, A., Birger, C., Thorvaldsdóttir, H., Ghandi, M., Mesirov, Jill P., and Tamayo, P. (2015). The Molecular Signatures Database Hallmark Gene Set Collection. Cell Systems 1, 417-425.
+9. Mermel, C.H., Schumacher, S.E., Hill, B., Meyerson, M.L., Beroukhim, R., and Getz, G. (2011). GISTIC2.0 facilitates sensitive and confident localization of the targets of focal somatic copy-number alteration in human cancers. Genome Biology 12, R41.
+10. Moffitt, R.A., Marayati, R., Flate, E.L., Volmar, K.E., Loeza, S.G.H., Hoadley, K.A., Rashid, N.U., Williams, L.A., Eaton, S.C., Chung, A.H., et al. (2015). Virtual microdissection identifies distinct tumor- and stroma-specific subtypes of pancreatic ductal adenocarcinoma. Nature Genetics 47, 1168-1178.
+11. Peran, I., Madhavan, S., Byers, S.W., and McCoy, M.D. (2018). Curation of the Pancreatic Ductal Adenocarcinoma Subset of the Cancer Genome Atlas Is Essential for Accurate Conclusions about Survival-Related Molecular Mechanisms. Clinical Cancer Research 24, 3813-3819.
+12. Tanaka, M., Shinozaki-Ushiku, A., Kunita, A., Yasunaga, Y., Akamatsu, N., Hasegawa, K., and Ushiku, T. (2022). High-grade transformation of pancreatic neuroendocrine tumor associated with TP53 mutations: A diagnostic pitfall mimicking neuroendocrine carcinoma. Pathology International 72, 411-418.
+13. Ye, Z., Zhou, Y., Hu, Y., Li, Q., Xu, Z., Lou, X., Zhang, W., Zhu, D., Xie, C., Zhou, Q., et al. (2024). Single-cell sequencing reveals the heterogeneity of pancreatic neuroendocrine tumors under genomic instability and histological grading. iScience 27.
+14. Zhou, K., Liu, Y., Tang, C., and Zhu, H. (2025). Pancreatic Cancer: Pathogenesis and Clinical Studies. MedComm 6, e70162.
+
+
+***
+
+## Use of AI
+
+***
 
 ## Gist
 In order to exchange small code fragments we use Gist
