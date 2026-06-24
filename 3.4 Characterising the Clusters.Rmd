@@ -20,7 +20,7 @@ knitr::opts_chunk$set(
 
 ### 1.1 Identifying Cluster Marker Genes
 
-To characterize the biological identity of each cluster, we perform differential expression analysis by comparing samples belonging to a given cluster against all remaining patients. Gene expression differences are investigated using the Wilcoxon rank-sum test (non-parametric method) since gene expression data often deviates from a normal distribution. For each gene, both statistical significance (p-value) and effect size are evaluated. While the p-value reflects how likely an observed difference is due to chance (significance), the effect size describes the magnitude and direction of the expression difference and therefore its biological relevance.
+To characterize the biological identity of each cluster, we perform differential expression analysis by comparing samples belonging to a given cluster against all remaining patients. Gene expression differences are investigated using the Wilcoxon rank sum test (non-parametric method) since gene expression data often deviates from a normal distribution. For each gene, both statistical significance (p-value) and effect size are evaluated. While the p-value reflects how likely an observed difference is due to chance, the effect size describes the magnitude and direction of the expression difference and therefore its biological relevance.
 Expression values were log2-transformed in a previous markdown file (3.1). Since the data were additionally z-score scaled, the reported effect size does not represent a true log2 fold change, which is commonly used for effect size. Instead, it reflects differences in standardized expression levels between the cluster and all other samples.
 Positive effect sizes indicate higher relative expression within a cluster, whereas negative values indicate lower expression. Genes with large absolute effect sizes may therefore serve as cluster-specific marker genes and help define the molecular identity of each cluster.
 
@@ -32,17 +32,17 @@ Positive effect sizes indicate higher relative expression within a cluster, wher
 
 run_DE <- function(expr_matrix, cluster_labels, target_cluster) {
   in_cluster  <- cluster_labels == target_cluster   # patients in this cluster
-  out_cluster <- cluster_labels != target_cluster    # all other patients
+  out_cluster <- cluster_labels != target_cluster    # all other patients (that are not in this cluster)
   p_values <- apply(expr_matrix, 1, function(gene_expression) {
     wilcox.test(gene_expression[in_cluster], 
                 gene_expression[out_cluster])$p.value 
-  }) # Run a Wilcoxon test for every gene (row) comparing the two groups; apply() loops over all 2000 genes and returns one p-value per gene
+  }) # Runs a Wilcoxon test for every gene (row) comparing the two groups; apply() loops over all 2000 genes and returns one p-value per gene
   
   effect_size <- apply(expr_matrix, 1, function(gene_expression) {
     mean(gene_expression[in_cluster]) - mean(gene_expression[out_cluster])
   }) # Effect size: difference in mean expression between the two groups
   
-  p_adj <- p.adjust(p_values, method = "BH") # false discovery rate (FDR) correction (Benjamini-Hochberg): Since we test 2000 genes at once, some genes will appear significant just by chance; p.adjust() controls the proportion of false positives
+  p_adj <- p.adjust(p_values, method = "BH") # False discovery rate (FDR) correction (Benjamini-Hochberg): Since we test 2000 genes at once, some genes will appear significant just by chance; p.adjust() controls the proportion of false positives
   
   data.frame(
   gene    = rownames(expr_matrix),
@@ -66,7 +66,7 @@ sum(DE_cluster3$p_adj < 0.05)
 To identify robust cluster marker genes (significant + biologically meaningful effect size), we additionally applied an effect size filter (|effect size| > 1) to ensure that selected genes show biologically meaningful expression differences.
 
 ```{r marker_genes}
-# 1. Filter for significant genes with a biologically meaningful effect size (p_adj < 0.05 & effect_size > 1)
+# 1. Filter for significant genes with a biologically meaningful effect size (p_adj < 0.05 & |effect_size| > 1)
 top_markers_cluster1 <- DE_cluster1[DE_cluster1$p_adj < 0.05 & abs(DE_cluster1$effect_size) > 1, ]
 top_markers_cluster1 <- top_markers_cluster1[order(abs(top_markers_cluster1$effect_size), decreasing = TRUE), ]
 nrow(top_markers_cluster1)
@@ -101,54 +101,55 @@ nrow(down_cluster2)
 nrow(up_cluster3)
 nrow(down_cluster3)
 ```
-Since the expression matrix uses gene IDs (e.g. ENSG00000160791.13) rather than common gene names, we map each ID to its corresponding gene name using the gene annotation stored in the original SummarizedExperiment object (data_se). This allows us to identify well-known PAAD marker genes among our cluster-specific marker genes and interpret the biological identity of each cluster.
+Since the expression matrix uses gene IDs (e.g. ENSG00000160791.13) rather than common gene names, we map each gene ID to its corresponding gene name using the gene annotation stored in the original SummarizedExperiment object (data_se). This allows us to identify well-known PAAD marker genes among our cluster-specific marker genes and interpret the biological identity of each cluster.
 
 ```{r marker_names}
 # 1. Extract gene annotation as a data frame from the SummarizedExperiment (data_se) object
 gene_annotation <- as.data.frame(rowData(data_se))
 
 # 2. Turn gene ID into readable gene name
-# match() finds for each input ID the corresponding row in the annotation and returns the matching gene name
-ensembl_to_symbol <- function(ensembl_ids, annotation) {
-  matched_rows <- match(ensembl_ids, annotation$gene_id)
+# match() finds, for each input ID, the corresponding row in the annotation and returns the matching gene_name
+id_to_genename <- function(gene_ids, annotation) {
+  matched_rows <- match(gene_ids, annotation$gene_id)
   annotation$gene_name[matched_rows]
 }
 
 # 3. Apply the mapping to all relevant data frames
-top_markers_cluster1$gene_name <- ensembl_to_symbol(top_markers_cluster1$gene, gene_annotation)
-top_markers_cluster2$gene_name <- ensembl_to_symbol(top_markers_cluster2$gene, gene_annotation)
-top_markers_cluster3$gene_name <- ensembl_to_symbol(top_markers_cluster3$gene, gene_annotation)
+top_markers_cluster1$gene_name <- id_to_genename(top_markers_cluster1$gene, gene_annotation)
+top_markers_cluster2$gene_name <- id_to_genename(top_markers_cluster2$gene, gene_annotation)
+top_markers_cluster3$gene_name <- id_to_genename(top_markers_cluster3$gene, gene_annotation)
 
-up_cluster1$gene_name   <- ensembl_to_symbol(up_cluster1$gene, gene_annotation)
-down_cluster1$gene_name <- ensembl_to_symbol(down_cluster1$gene, gene_annotation)
+up_cluster1$gene_name   <- id_to_genename(up_cluster1$gene, gene_annotation)
+down_cluster1$gene_name <- id_to_genename(down_cluster1$gene, gene_annotation)
 
-up_cluster2$gene_name   <- ensembl_to_symbol(up_cluster2$gene, gene_annotation)
-down_cluster2$gene_name <- ensembl_to_symbol(down_cluster2$gene, gene_annotation)
+up_cluster2$gene_name   <- id_to_genename(up_cluster2$gene, gene_annotation)
+down_cluster2$gene_name <- id_to_genename(down_cluster2$gene, gene_annotation)
 
-up_cluster3$gene_name   <- ensembl_to_symbol(up_cluster3$gene, gene_annotation)
-down_cluster3$gene_name <- ensembl_to_symbol(down_cluster3$gene, gene_annotation)
+up_cluster3$gene_name   <- id_to_genename(up_cluster3$gene, gene_annotation)
+down_cluster3$gene_name <- id_to_genename(down_cluster3$gene, gene_annotation)
 
 # 4. Check result
 head(top_markers_cluster1[, c("gene", "gene_name", "effect_size")], 10)
 head(top_markers_cluster2[, c("gene", "gene_name", "effect_size")], 10)
 head(top_markers_cluster3[, c("gene", "gene_name", "effect_size")], 10)
-```
 
+# Add gene_name to full DE results
+DE_cluster1$gene_name <- id_to_genename(DE_cluster1$gene, gene_annotation)
+DE_cluster2$gene_name <- id_to_genename(DE_cluster2$gene, gene_annotation)
+DE_cluster3$gene_name <- id_to_genename(DE_cluster3$gene, gene_annotation)
+```
 
 Cluster 1 is characterized by a large number of upregulated genes (n=324) with almost no downregulated genes, suggesting a distinct active transcriptional program. In contrast, Cluster 2 shows the opposite pattern, with the majority of marker genes downregulated (n=1188) relative to the rest of the cohort. This is also consistent with its strong separation observed in the UMAP and PCA plots. Cluster 3 shows a more balanced distribution of up- and downregulated genes, indicating that fewer genes drive its distinction from the remaining patients.
 
-It is important to note that these numbers are based on the 2000 HVGs used for clustering, not the full transcriptome. A few hundred genes passing the significance and effect size thresholds is therefore not unexpected and does not imply that all of these genes are true biological marker genes. Many may simply reflect the variability that was already selected for during HVG selection. Stronger candidates for true marker genes are genes with the largest effect sizes. Given the small size of Cluster 2, these results should also be interpreted with some caution, as Wilcoxon tests on small sample sizes can be less stable.
+It is important to note that these numbers are based on the 2000 HVGs used for clustering, not the full expression matrix. A few hundred genes passing the significance and effect size thresholds is therefore not unexpected and does not imply that all of these genes are true biological marker genes. Many may simply reflect the variability that was already selected for during HVG selection. Stronger candidates for true marker genes are genes with the largest effect sizes.
 
-Looking at the top marker genes by effect size, cluster 1 is dominated by immune cell-associated genes (e.g. PTPRC/CD45, CCR5, IKZF1, HCLS1), suggesting a transcriptional program enriched for immune infiltration. The top downregulated genes of cluster 2 include several genes involved in epithelial cell-matrix adhesion and extracellular matrix organization (e.g. LAMB3, ITGB6, ANXA3), pointing toward reduced epithelial/ECM activity relative to the other clusters. The top markers of cluster 3 (e.g. PTK6, PKP3, MST1R) are more directly associated with epithelial differentiation and growth factor signaling, commonly altered in carcinomas. Together, these patterns suggest that the three clusters may reflect differences in immune infiltration and epithelial differentiation state rather than a single dominant oncogenic driver gene.
+Looking at the top marker genes by effect size, cluster 1 is dominated by immune cell-associated genes (e.g. PTPRC/CD45, CCR5, IKZF1, HCLS1), suggesting a program enriched for immune infiltration. The top downregulated genes of cluster 2 include several genes involved in epithelial cell-matrix adhesion and extracellular matrix organization (e.g. LAMB3, ITGB6, ANXA3), indicating reduced epithelial/ECM activity relative to the other clusters. The top markers of cluster 3 (e.g. PTK6, PKP3, MST1R) are more directly associated with epithelial differentiation and growth factor signaling. Together, these patterns suggest that the three clusters mimic differences in immune infiltration and epithelial differentiation state.
 
 ### 1.2 Volcano Plots
 
-To visualize the differential expression results across the full set of 2000 HVGs, we generate a volcano plot for each cluster. Genes are plotted by their effect size (x-axis) against the negative log10 adjusted p-value (y-axis), allowing us to simultaneously assess the magnitude and statistical significance of expression differences. Genes passing both the significance and effect size thresholds are highlighted in red (upregulated) or blue (downregulated), and the top marker genes by effect size are labeled.
+To visualize the differential expression results across the full set of 2000 HVGs, we generate a volcano plot for each cluster. Genes are plotted by their effect size (x-axis) against the negative log10 adjusted p-value (y-axis), allowing us to simultaneously assess the magnitude and statistical significance of expression differences. Genes passing both the significance and effect size thresholds are highlighted in red (upregulated) or blue (downregulated), and the top 10 marker genes by effect size are labeled.
 
 ```{r volcano_plot}
-library(ggplot2)
-library(ggrepel) # for non-overlapping gene labels
-
 # 1. Function to create a volcano plot for one cluster
 plot_volcano <- function(DE_result, cluster_name, effect_threshold = 1, p_threshold = 0.05, n_labels = 10) {
   
@@ -159,17 +160,18 @@ plot_volcano <- function(DE_result, cluster_name, effect_threshold = 1, p_thresh
   
   # Select top genes (by effect size) to label in the plot
   top_genes <- DE_result[DE_result$direction != "Not significant", ]
-  top_genes <- top_genes[order(-abs(top_genes$effect_size)), ][1:n_labels, ]
+  top_genes <- top_genes[order(-abs(top_genes$effect_size)), ]
+  top_genes <- top_genes[1:min(n_labels, nrow(top_genes)), ]
   
   ggplot(DE_result, aes(x = effect_size, y = -log10(p_adj), color = direction)) +
     geom_point(alpha = 0.6, size = 1.5) +
-    scale_color_manual(values = c("Upregulated" = "firebrick",
-                                  "Downregulated" = "steelblue",
-                                  "Not significant" = "grey80")) +
-    geom_vline(xintercept = c(-effect_threshold, effect_threshold), linetype = "dashed", color = "grey40") +
-    geom_hline(yintercept = -log10(p_threshold), linetype = "dashed", color = "grey40") +
+    scale_color_manual(values = c("Upregulated" = "red",
+                                  "Downregulated" = "blue",
+                                  "Not significant" = "grey")) +
+    geom_vline(xintercept = c(-effect_threshold, effect_threshold), linetype = "dashed", color = "black") +
+    geom_hline(yintercept = -log10(p_threshold), linetype = "dashed", color = "black") +
     geom_text_repel(data = top_genes, aes(label = gene_name), 
-                    size = 3, max.overlaps = 15, show.legend = FALSE) +
+                    size = 3, max.overlaps = Inf, show.legend = FALSE) +
     theme_minimal() +
     labs(
       title = paste0("Volcano plot - ", cluster_name, " vs. rest"),
@@ -179,18 +181,18 @@ plot_volcano <- function(DE_result, cluster_name, effect_threshold = 1, p_thresh
     )
 }
 
-# 2, Apply to each cluster
+# 2. Apply to each cluster
 plot_volcano(DE_cluster1, "Cluster 1")
 plot_volcano(DE_cluster2, "Cluster 2")
 plot_volcano(DE_cluster3, "Cluster 3")
 ```
-The volcano plots visually confirm the asymmetric expression patterns observed previously: Cluster 1 shows an almost exclusively upregulated profile dominated by immune-related genes, Cluster 2 is characterized by widespread downregulation relative to the rest of the cohort, and Cluster 3 displays a more symmetric and balanced distribution of up- and downregulated genes.
+The volcano plots visually confirm the asymmetric expression patterns observed previously. Cluster 1 shows an almost exclusively upregulated profile dominated by immune-related genes, Cluster 2 is characterized by downregulation relative to the rest of the cohort, and Cluster 3 displays a more symmetric and balanced distribution of up- and downregulated genes.
 
 ## 2. Over-representation analysis (ORA)
 
 ### 2.1 ORA on Cluster Marker Genes
 
-To determine whether the marker genes identified for each cluster reflect a coherent biological program, we perform over-representation analysis (ORA) against the MSigDB Hallmark gene sets. MSigDB (Molecular Signatures Database) is a widely used collection of gene sets representing well-defined biological states and processes. The Hallmark collection condenses these into 50 representative gene sets (Liberzon et al., 2015). ORA tests whether a cluster's marker gene list contains significantly more genes from a given Hallmark gene set than expected by chance, translating each cluster's gene list into an interpretable biological program.
+To determine whether the marker genes identified for each cluster really reflect a biological program, we perform over-representation analysis (ORA) against the MSigDB Hallmark gene sets. MSigDB (Molecular Signatures Database) is a commonly used collection of gene sets representing well-defined biological states and processes. The Hallmark collection sorts these into 50 representative gene sets (Liberzon et al., 2015). ORA tests whether a cluster's marker gene list contains significantly more genes from a given Hallmark gene set than expected by chance, translating each cluster's gene list into an interpretable biological program.
 
 ```{r install_ora_packages, eval=FALSE}
 # 1. Install and load required packages
@@ -207,7 +209,7 @@ library(clusterProfiler)
 library(msigdbr)
 library(org.Hs.eg.db)
 
-# 2. Retrieve MSigDB Hallmark gene sets for human (Hallmark gene sets summarize well-defined biological processes into 50 curated gene sets)
+# 2. Retrieve MSigDB Hallmark gene sets for human
 hallmark_sets <- msigdbr(species = "Homo sapiens", collection = "H")
 
 # enricher() needs a simple two-column reference table: gene set name and the gene symbols belonging to it
@@ -218,7 +220,7 @@ run_ORA <- function(gene_list, term2gene) {
   enricher(
     gene          = gene_list,    # cluster's upregulated marker genes
     TERM2GENE     = term2gene,    # Hallmark gene set reference
-    pAdjustMethod = "BH",         # FDR correction across all gene sets tested
+    pAdjustMethod = "BH",         # FDR correction across all tested gene sets
     pvalueCutoff  = 0.05
   )
 }
@@ -230,7 +232,7 @@ ora_cluster3 <- run_ORA(up_cluster3$gene_name, hallmark_t2g)
 
 # 5. Inspect results
 # GeneRatio: how many marker genes fall into this gene set, out of all tested marker genes
-# p.adjust: FDR-corrected significance of the enrichment
+# FoldEnrichment: how many times more genes from this gene set are found in our marker list than would be expected by chance, given its size relative to the background
 # geneID: which marker genes specifically belong to this gene set
 head(as.data.frame(ora_cluster1))
 head(as.data.frame(ora_cluster2))
@@ -239,9 +241,9 @@ head(as.data.frame(ora_cluster3))
 
 **Cluster 1 - Enriched Pathways**
 - Allograft Rejection: genes involved in immune-mediated transplant rejection (T-cell activation, antigen recognition); high enrichment indicates strong immune cell activity/infiltration in the tumor
-- KRAS Signaling Up: genes typically upregulated when the KRAS pathway is active; central to PAAD biology since KRAS is mutated in the vast majority of patients
+- KRAS Signaling Up: genes typically upregulated when the KRAS pathway is active; central to PAAD biology since KRAS is mutated in the majority of patients
 - Inflammatory Response: general inflammation-related genes (cytokines, immune cell recruitment)
-- Epithelial Mesenchymal Transition (EMT): genes describing the loss of epithelial polarity and increased cell motility/invasiveness; relevant for tumor invasion and metastasis
+- Epithelial Mesenchymal Transition (EMT): genes describing the loss of epithelial polarity and increased cell motility; relevant for tumor invasion and metastasis
 - Complement: genes of the complement system, part of the innate immune response (marks pathogens/cells for destruction)
 - Interferon Gamma Response: genes activated in response to interferon-γ, mainly released by T-cells/NK-cells; promotes immune activation
 
@@ -256,15 +258,15 @@ Cluster 1 reflects strong immune activity, inflammation, and a mild EMT signatur
 Cluster 2 reflects an endocrine/neuroendocrine differentiation program rather than classical ductal PAAD biology.
 
 **Cluster 3 - Enriched Pathways**
-- Estrogen Response Early: despite the name, this gene set is not primarily about estrogen biology in PAAD; it contains genes for epithelial cell-cell junctions and cell polarity (tight junctions: TJP3, MUC1, ELF3, SFN), which more broadly serve as markers of well-differentiated, epithelial states
-- Estrogen Response Late: similarly composed of tight junction/epithelial differentiation genes (TJP3, PKP3, GJB3)
+- Estrogen Response Early: despite the name, this gene set is not primarily about estrogen biology in PAAD; it contains genes for epithelial cell-cell junctions and cell polarity, which also serve as markers of well-differentiated, epithelial states
+- Estrogen Response Late: similarly composed of tight junction/epithelial differentiation genes
 
-Cluster 3 reflects a well-differentiated, epithelial phenotype, consistent with the Classical subtype.
+Cluster 3 reflects a well-differentiated, epithelial phenotype, consistent with the classical subtype.
 
 ### 2.2 Investigating the Pancreas Beta Cells Enrichment in Cluster 2
 
-The TCGA-PAAD cohort is intended to primarily consist of pancreatic ductal adenocarcinoma (PDAC), which originates from the exocrine, duct-forming cells of the pancreas. The endocrine compartment (e.g. insulin-producing beta cells) is functionally and developmentally distinct from this exocrine/ductal lineage and is not expected to substantially contribute to the gene expression profile of a typical PDAC tumor. The ORA results, however, revealed a strong enrichment of Cluster 2 for the Pancreas Beta Cells Hallmark gene set (fold enrichment = 28.6, p.adjust = 3.9×10⁻¹⁴). This unexpected signature, together with the isolated position of Cluster 2 in both PCA and UMAP space, could arise from two distinct scenarios commonly described in the literature:
-(1) contamination of tumor samples with adjacent normal pancreatic tissue, a known issue affecting the previously described ADEX subtype (Bailey et al., 2016)
+The TCGA-PAAD cohort is intended to primarily consist of pancreatic ductal adenocarcinoma (PDAC), which originates from the exocrine cells of the pancreas. The endocrine compartment (e.g. insulin-producing beta cells) is functionally and developmentally distinct from this exocrine/ductal lineage and is not expected to contribute to the gene expression profile of a typical PDAC tumor. The ORA results, however, revealed a strong enrichment of Cluster 2 for the Pancreas Beta Cells Hallmark gene set (fold enrichment = 28.6, p.adjust = 3.9×10⁻¹⁴). This unexpected signature, together with the isolated position of Cluster 2 in both PCA and UMAP space, could arise from two distinct scenarios commonly described in the literature:
+(1) contamination of tumor samples with adjacent normal pancreatic tissue, a known issue affecting the ADEX subtype described in the 3.3 markdown file (Bailey et al., 2016)
 (2) the presence of histologically distinct neuroendocrine tumors that were included in the TCGA-PAAD cohort despite differing from classical pancreatic ductal adenocarcinoma (Zhou et al., 2018).
 
 To distinguish between these two scenarios, we examine the original histological diagnosis of Cluster 2 patients, available in the sample metadata.
@@ -273,7 +275,7 @@ To distinguish between these two scenarios, we examine the original histological
 # 1. Get patient IDs in Cluster 2
 cluster2_patients <- names(kmeans_2000$k3$cluster[kmeans_2000$k3$cluster == 2])
 
-# 2. Match these patients (first 12 characters) to sample_metadata
+# 2. Match these patients to sample_metadata
 cluster2_ids <- substr(cluster2_patients, 1, 12)
 meta_ids     <- substr(sample_metadata$patient, 1, 12)
 
@@ -300,7 +302,7 @@ diagnosis_summary <- data.frame(
   RestOfCohort_pct = diagnosis_pct[, "Rest of cohort"]
 )
 
-diagnosis_summary <- diagnosis_summary[order(-diagnosis_summary$Cluster2_pct), ]
+diagnosis_summary <- diagnosis_summary[order(diagnosis_summary$Cluster2_pct, decreasing = TRUE), ]
 rownames(diagnosis_summary) <- NULL
 
 diagnosis_summary
@@ -326,9 +328,9 @@ diagnosis_df <- diagnosis_df[!is.na(diagnosis_df$diagnosis), ]
 ggplot(diagnosis_df, aes(x = cluster, fill = diagnosis_group)) +
   geom_bar(position = "fill") +
   scale_fill_manual(values = c(
-    "Ductal adenocarcinoma (PDAC)" = "steelblue",
-    "Neuroendocrine carcinoma"     = "firebrick",
-    "Other"                        = "grey70"
+    "Ductal adenocarcinoma (PDAC)" = "blue",
+    "Neuroendocrine carcinoma"     = "red",
+    "Other"                        = "grey"
   )) +
   scale_y_continuous(labels = scales::percent) +
   theme_minimal() +
@@ -340,11 +342,11 @@ ggplot(diagnosis_df, aes(x = cluster, fill = diagnosis_group)) +
   )
 ```
 
-6 of 11 patients (54,5%) with available diagnosis in Cluster 2 were diagnosed as "Neuroendocrine carcinoma, NOS", compared to 0 of 172 patients in the remaining cohort. This demonstrates that Cluster 2 does not represent a technical artifact of tissue contamination, but instead corresponds to a histologically distinct, correctly identified subgroup of neuroendocrine tumors that were included in the TCGA-PAAD cohort despite differing from classical pancreatic ductal adenocarcinoma. This finding validates that the unsupervised clustering approach, based on gene expression and performed without prior knowledge of histology, successfully recovered a clinically and histologically meaningful distinction within the cohort.
+6 of 11 patients (54,5%) with available diagnosis in Cluster 2 were diagnosed as "Neuroendocrine carcinoma, NOS", compared to 0 of 172 patients in the remaining cohort. This demonstrates that Cluster 2 does not represent a technical artifact of tissue contamination, but instead corresponds to a histologically distinct, correctly identified subgroup of neuroendocrine tumors that were included in the TCGA-PAAD cohort despite differing from classical pancreatic ductal adenocarcinoma. This means that our unsupervised clustering approach, based on gene expression successfully recovered a clinically and histologically meaningful distinction within the cohort.
 
 ## 3. Mutation Frequency Enrichment Between Clusters
 
-To investigate whether specific genes are more frequently mutated within a particular cluster, we test the mutation frequency of the 30 most commonly mutated genes in the cohort against each cluster using Fisher's Exact Test. For each gene, a 2x2 contingency table is built comparing patients in a given cluster against all other patients, with respect to mutation status. Fisher's Exact Test is well suited here because the data are binary (mutated/not mutated) and several genes have relatively low mutation counts, where the test's exact calculation is more reliable than an approximation such as the chi-squared test. Since we test multiple genes simultaneously, we again apply Benjamini-Hochberg correction to control the FDR.
+To investigate whether specific genes are more frequently mutated within a particular cluster, we test the mutation frequency of the 30 most commonly mutated genes in the cohort against each cluster using Fisher's Exact Test. For each gene, a 2x2 contingency table is built comparing patients in a given cluster against all other patients regarding their mutation status. Fisher's Exact Test is well suited here because the data are binary (mutated/not mutated) and several genes have relatively low mutation counts, where the test's exact calculation is more reliable than an approximation such as the chi-squared test. Since we test multiple genes simultaneously, we again apply Benjamini-Hochberg correction to control the FDR.
 
 2x2 contingency table:
 ```
@@ -360,11 +362,10 @@ gene_mutation_counts <- table(maf_data$Hugo_Symbol) # maf_data has one row per m
 top30_genes <- names(sort(gene_mutation_counts, decreasing = TRUE))[1:30]
 
 # 2. Build a binary mutation matrix (patients x top 30 genes)
-# shorten IDs so MAF and expression barcodes match
 maf_ids <- substr(maf_data$Tumor_Sample_Barcode, 1, 12)
 exp_ids <- substr(colnames(log2_tpm_2000_scaled), 1, 12)
 
-# for each gene: 1 if patient has a mutation, 0 if not (see also 3.3)
+# For each genewe get: 1 if patient has a mutation, 0 if not
 top30_mutation_matrix <- sapply(top30_genes, function(gene) {
   mutated_patients <- unique(maf_ids[maf_data$Hugo_Symbol == gene])
   as.integer(exp_ids %in% mutated_patients)
@@ -416,12 +417,12 @@ mutation_enrichment_cluster3[mutation_enrichment_cluster3$p_adj < 0.05, ]
 ```
 
 The odds ratio indicates the direction and strength of mutation enrichment. Values above 1 mean a mutation is more common in that cluster, values below 1 mean it is less common. Moreover, the further the odds ratio is from 1, the stronger the difference (in either direction).
-It is striking that, out of all 30 tested genes, only the known PAAD driver genes (KRAS, TP53, SMAD4, CDKN2A) come out as significant and that the direction and number of significant genes differs by cluster. Cluster 1 shows significantly reduced KRAS mutation frequency, Cluster 2 shows significantly reduced frequency for both KRAS and TP53, while Cluster 3 shows significantly increased mutation frequency for all four driver genes. Notably, the odds ratio for TP53 in Cluster 2 is exactly 0, reflecting the complete absence of TP53 mutations among the 11 patients in this cluster. While the small sample size of Cluster 2 makes such extreme values statistically less stable, this finding is consistent with the established mutational landscape of pancreatic neuroendocrine tumors, where TP53 mutations are characteristic of the more aggressive neuroendocrine carcinoma subtype rather than typical, well-differentiated neuroendocrine tumors, in which mutations in genes such as ATRX, DAXX, or MEN1 are more common instead (Tanaka et al., 2022). This indicates that only Cluster 3 reflects the classical, driver-mutation-rich PAAD profile, whereas both Cluster 1 and Cluster 2 are depleted for these driver mutations relative to the rest of the cohort, with Cluster 2 showing the most extreme depletion.
+It is striking that, out of all 30 tested genes, only the known PAAD driver genes (KRAS, TP53, SMAD4, CDKN2A) come out as significant and that the direction and number of significant genes differs by cluster. Cluster 1 shows significantly reduced KRAS mutation frequency, cluster 2 shows significantly reduced frequency for both KRAS and TP53, while cluster 3 shows significantly increased mutation frequency for all four driver genes. Notably, the odds ratio for TP53 in cluster 2 is exactly 0, reflecting the complete absence of TP53 mutations among the 11 patients in this cluster. While the small sample size of cluster 2 makes such extreme values statistically less stable, this finding is consistent with the established mutational landscape of pancreatic neuroendocrine tumors, where TP53 mutations are characteristic of the more aggressive neuroendocrine carcinoma subtype rather than typical, well-differentiated neuroendocrine tumors (Tanaka et al., 2022). This indicates that only cluster 3 reflects the classical, driver-mutation-rich PAAD profile, whereas both cluster 1 and cluster 2 are depleted for these driver mutations relative to the rest of the cohort.
 To compare this enrichment pattern across all 30 genes and clusters at once, we visualize the odds ratios as a heatmap.
 
 ```{r odds_ratio_heatmap}
 # 1. Combine odds ratios from all three clusters into one data frame
-# log2() makes odds ratios symmetric around 0 (increased and decreased mutation frequency are equally easy to compare visually); by adding 0.01 as a small constant, we prevent that information for genes with an odds ratio of 0 is lost  
+# log2() makes odds ratios symmetric around 0 (increased and decreased mutation frequency are equally easy to compare visually); by adding 0.01 as a small constant, we prevent that information for genes with an odds ratio of 0 is lost (log2(0) is not defined)
 odds_ratio_matrix <- data.frame(
   Cluster1 = log2(mutation_enrichment_cluster1$odds_ratio + 0.01),
   Cluster2 = log2(mutation_enrichment_cluster2$odds_ratio + 0.01),
@@ -452,11 +453,11 @@ pheatmap(odds_ratio_matrix,
          main            = "Mutation enrichment (log2 odds ratio) per cluster\n* = p_adj < 0.05")
 ```
 
-Beyond the four significant driver genes, the heatmap reveals a wider pattern across nearly all 30 tested genes. Cluster 2 is almost entirely blue, while Cluster 3 is almost entirely red, even for genes that do not reach statistical significance individually. Cluster 1 shows an intermediate, more mixed pattern, but tends towards blue for several genes as well, suggesting a mutation frequency below the cohort average, though less pronounced than in Cluster 2. This suggests a difference in overall tumor mutational burden between the clusters, with Cluster 2 displaying a much lower mutation rate consistent with neuroendocrine tumor biology, Cluster 1 showing a moderately reduced mutation rate, and Cluster 3 showing a higher overall mutational load consistent with the classical PAAD subtype. These differences raise the question of whether copy number alteration (CNA) burden also differs between clusters since both metrics reflect genomic instability.
+Beyond the four significant driver genes, the heatmap reveals a wider pattern across nearly all 30 tested genes. Cluster 2 is almost entirely blue, while cluster 3 is almost entirely red, even for genes that do not reach statistical significance individually. Cluster 1 shows an intermediate, more mixed pattern, but tends towards blue for several genes as well, suggesting a mutation frequency below the cohort average, though less pronounced than in cluster 2. This suggests a difference in overall tumor mutational burden between the clusters, with cluster 2 displaying a much lower mutation rate consistent with neuroendocrine tumor biology, cluster 1 showing a moderately reduced mutation rate, and cluster 3 showing a higher overall mutational load consistent with the classical PAAD subtype. These differences raise the question of whether copy number alteration (CNA) burden also differs between clusters since both metrics reflect genomic instability.
 
 ## 4. Copy Number Alteration (CNA) Burden Between Clusters
 
-Having observed differences in driver gene mutation frequency between clusters, we now investigate whether the clusters also differ in their overall copy number alteration (CNA) burden. CNA burden quantifies the extent of large-scale genomic instability in a tumor, independent of specific point mutations, and is often used as an indicator of tumor aggressiveness. We calculate, for each patient, the number of genes affected by a copy number gain or loss using the GISTIC thresholded data, and compare this burden between clusters using the Wilcoxon rank-sum test, consistent with the non-parametric approach used throughout this analysis.
+Having observed differences in driver gene mutation frequency between clusters, we now investigate whether the clusters also differ in their overall copy number alteration (CNA) burden. CNA burden quantifies the extent of large-scale genomic instability in a tumor, independent of specific point mutations, and is often used as an indicator of tumor aggressiveness. We calculate, for each patient, the number of genes affected by a copy number gain or loss using the GISTIC thresholded data, and compare this burden between clusters using the Wilcoxon rank sum test.
 
 ```{r cna_burden}
 # 1. Identify which columns are actual patient columns (the first 3 columns of gistic_thresholedbygene are gene metadata, not patient data)
@@ -508,7 +509,7 @@ cna_results
 # 6. Visualize CNA burden per cluster
 ggplot(cna_df, aes(x = cluster, y = cna_burden, fill = cluster)) +
   geom_boxplot(outlier.shape = NA, alpha = 0.7) +
-  geom_jitter(width = 0.15, alpha = 0.5, size = 1.5) +
+  geom_jitter(width = 0.15, alpha = 0.5, size = 1.5) + # points (patients) are not stacked for better visulaization
   scale_fill_manual(values = c("1" = "lightcoral", "2" = "lightgreen", "3" = "lightblue")) +
   theme_minimal() +
   labs(
@@ -519,15 +520,17 @@ ggplot(cna_df, aes(x = cluster, y = cna_burden, fill = cluster)) +
   )
 ```
 
-CNA burden differs significantly between clusters, partially mirroring the pattern observed for point mutations. Cluster 1 shows a significantly lower CNA burden than the rest of the cohort (median 1604 vs. 7913 altered genes, p < 0.001), while Cluster 3 shows a significantly higher burden (median 7737 vs. 1945, p < 0.001), consistent with its higher mutation rate and classical PAAD driver mutation profile. Cluster 2 shows a higher median CNA burden than the rest of the cohort (11937 vs. 6047), although this difference is not statistically significant (p = 0.227), most likely because the cluster only contains 11 patients.
-This is an interesting pattern: Cluster 2 has very few point mutations in classical PAAD driver genes, but tends to have more copy number alterations. This fits with what is known about neuroendocrine tumors: they are a mixed group, where some tumors have many copy number changes (such as whole chromosome losses or extra chromosome copies) while others have very few changes and also few mutations overall (Chen et al., 2024). The high CNA burden seen in Cluster 2 may simply reflect that it contains tumors from the more genomically unstable end of this spectrum, rather than being a universal feature of all neuroendocrine tumors.
-The boxplot also shows that Cluster 1 has a bimodal pattern: many patients have almost no copy number alterations, while a smaller group has quite high values, suggesting that Cluster 1 itself may not be fully homogeneous.
+CNA burden differs significantly between clusters, partially mirroring the pattern observed for point mutations. Cluster 1 shows a significantly lower CNA burden than the rest of the cohort (median 1604 vs. 7913 altered genes, p < 0.001), while cluster 3 shows a significantly higher burden (median 7737 vs. 1945, p < 0.001), consistent with its higher mutation rate and classical PAAD driver mutation profile. Cluster 2 shows a higher median CNA burden than the rest of the cohort (11937 vs. 6047), although this difference is not statistically significant (p = 0.227), most likely because the cluster only contains 11 patients.
+Cluster 2 has very few point mutations in classical PAAD driver genes, but tends to have more copy number alterations which fits with what is known about neuroendocrine tumors. They are a mixed group, where some tumors have many copy number changes (such as whole chromosome losses or extra chromosome copies) while others have very few changes and also few mutations overall (Chen et al., 2024). The high CNA burden seen in cluster 2 may simply reflect that it contains tumors from the more genomically unstable end of this spectrum.
+The boxplot also shows that Cluster 1 has a bimodal pattern: many patients have almost no copy number alterations, while a smaller group has quite high values, suggesting that cluster 1 itself may not be fully homogeneous.
 
 ## 5. Clinical Variable Enrichment Between Clusters
 
-Finally, we test whether the three clusters differ in clinical characteristics, comparing tumor stage, grade, age, and sex between clusters. Categorical variables (stage, grade, sex) are compared using Fisher's Exact Test, while the continuous variable (age) is compared using the Wilcoxon rank-sum test, consistent with the non-parametric approach used throughout this analysis. An enrichment for more advanced stage or higher grade in a particular cluster would support the biological interpretation that this cluster represents a more aggressive tumor subtype.
+### 5.1 Testing clinical variables across clusters
 
-```{r clinical_variable_enrichment}
+Finally, we test whether the three clusters differ in clinical characteristics, comparing tumor stage, grade, age, and sex between clusters. Categorical variables (stage, grade, sex) are compared using Fisher's Exact Test, while the continuous variable (age) is compared using the Wilcoxon rank sum test.
+
+```{r clinical_enrichment_test}
 # 1. Build a data frame with cluster assignment and clinical variables
 # matched to the same patient order as the expression matrix
 clinical_df <- data.frame(
@@ -596,3 +599,53 @@ age_results$p_adj <- p.adjust(age_results$p_value, method = "BH")
 age_results
 ```
 
+Stage and grade are significantly associated with Cluster 2 (p_adj = 0.025 and p_adj = 0.004), while no significant differences are found for Cluster 1 or Cluster 3, nor for sex or age in any cluster.
+
+### 5.2 Direction of the stage and grade differences
+
+To determine the direction of these differences, we examine the exact distribution of stage and grade categories within Cluster 2 compared to the rest of the cohort.
+
+```{r clinical_distribution_tables}
+table(clinical_df$stage[clinical_df$cluster == 2])
+table(clinical_df$stage[clinical_df$cluster != 2])
+
+table(clinical_df$grade[clinical_df$cluster == 2])
+table(clinical_df$grade[clinical_df$cluster != 2])
+```
+Cluster 2 is enriched for early tumor stages (Stage 0a-IIB, no Stage III or IV cases) and well-differentiated tumors (75% Grade 1, no Grade 3 or 4 cases), in contrast to the rest of the cohort, which is dominated by Stage IIA/IIB (85%) and shows a substantial proportion of Grade 2-3 tumors.
+
+### 5.3 Visualizing stage and grade distribution per cluster
+
+To visualize these differences directly, we plot the proportion of each stage and grade category per cluster as stacked barplots.
+
+```{r clinical_distribution_plots}
+ggplot(clinical_df, aes(x = factor(cluster), fill = stage)) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent) +
+  theme_minimal() +
+  labs(
+    title = "Tumor stage distribution by cluster",
+    x = "Cluster",
+    y = "Proportion of patients",
+    fill = "Stage"
+  )
+
+ggplot(clinical_df, aes(x = factor(cluster), fill = grade)) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent) +
+  theme_minimal() +
+  labs(
+    title = "Tumor grade distribution by cluster",
+    x = "Cluster",
+    y = "Proportion of patients",
+    fill = "Grade"
+  )
+```
+
+This is consistent with the generally more favorable clinical course of well-differentiated pancreatic neuroendocrine tumors compared to classical ductal adenocarcinoma, and further supports the histological and molecular classification of cluster 2 as a biological and clinical distinct subgroup. Together with the findings from differential expression, pathway enrichment, mutation frequency, and CNA burden, this clinical enrichment analysis provides evidence across multiple independent data layers that the unsupervised clustering successfully identified a biologically and clinically meaningful subgroup of neuroendocrine tumors within the TCGA-PAAD cohort.
+
+## 6. Conclusion
+
+Across all analyses, cluster 2 consistently stands out as a distinct subgroup. It shows a unique expression signature dominated by endocrine genes, is histologically confirmed to consist largely of neuroendocrine tumors, carries almost none of the classical PAAD driver mutations (KRAS, TP53), and is enriched for early-stage, well-differentiated tumors. Cluster 3 represents the classical PAAD profile, with the highest mutation burden, all four driver genes enriched, and epithelial differentiation markers, while Cluster 1 shows an immune-rich expression signature with reduced KRAS mutations. Overall, gene expression-based clustering, performed without any prior knowledge of histology or mutations, successfully recovered a biologically and clinically meaningful distinction between classical PAAD and neuroendocrine tumors within the TCGA-PAAD cohort.
+However, K-means and hierarchical clustering both share a fundamental limitation. They assign each patient to exactly one cluster, implicitly treating every tumor sample as a pure, homogeneous population of cancer cells. In reality, PAAD tissue is a complex mixture, typically containing immune cell infiltration, dense stroma, and sometimes residual healthy pancreatic tissue alongside the tumor cells themselves. The clear immune-related signature we identified in cluster 1, for instance, may not reflect a distinct cancer subtype at all, but rather varying degrees of immune cell content within an otherwise mixed sample. Forcing such mixed signals into a single, exclusive category risks obscuring the true underlying tumor biology.
+To address this, we next apply a soft, additive deconvolution approach in our 5.6 markdown file that estimates the relative contribution of different cell types within each sample, rather than assigning patients to a single discrete group. Within this subsequent part of the analysis, we also validate the resulting subtypes against published literature and assess whether the identified subtypes are associated with differences in patient survival.
