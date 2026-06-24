@@ -92,11 +92,103 @@ The final part explores deeper relationships that are not visible through simple
 
 
 ## Installation Requirements
+To run and reproduce our analysis, a set of software installments is required, including both entire packages for more complex analytical workflows and smaller libraries used for standard tasks. For improved clarity and structure, all required tools are listed according to the five corresponding parts of our analysis.
 
+**Data Download:**  
+To download the data, we use functionality from the BiocManager package (version 3.22), which in turn requires at least R version 4.5.0. The open-access data derive from The Cancer Genome Atlas (TCGA) and are obtained via the Genomic Data Commons (GDC) portal. For the following cancer genomic analyses, the following packages are used:
+
+- `TCGAbiolinks`: querying, downloading and preparing the TCGA data from the GDC Data Portal  
+- `maftools`: essential for analyzing and visualizing MAF files  
+- `SummarizedExperiment`: object for storing high-throughput data  
+- `RTCGAToolbox`: accessing and retrieving TCGA data, including genomic and clinical datasets  
+
+```{r}
+if (!require("BiocManager", quietly = TRUE))
+  install.packages("BiocManager")
+
+BiocManager::install(c("TCGAbiolinks", "maftools", "SummarizedExperiment", "RTCGAToolbox"))
+```
+
+Detailed instructions on how to download and extract the required datasets can be found in the "Data Download"
+document.
+
+**General Libraries:**  
+The following general libraries are used throughout the project and appear repeatedly across different analysis steps. These are standard packages commonly employed for data visualization, processing, and downstream analyses. Please ensure that all corresponding packages are installed prior to running any part of the workflow.
+
+```{r}
+library(ggplot2)
+library(ggrepel)
+library(pheatmap)
+```
+
+**Part 1:**  
+For further analysis in this part the following libraries and packages are used:
+
+**Part 2:**  
+For further analysis in this part the following libraries and packages are used:
+
+**Part 3:**  
+For further analysis in this part the following libraries and packages are used:
+
+```{r}
+library(cluster) # clustering methods for data grouping (3.1+2)
+library(umap)    # dimensionality reduction for visualization (3.3)
+
+# packages for over-representation analysis (ORA) and enrichment (3.4)
+if (!require("clusterProfiler", quietly = TRUE))
+  BiocManager::install("clusterProfiler")
+if (!require("msigdbr", quietly = TRUE))
+  BiocManager::install("msigdbr")
+if (!require("org.Hs.eg.db", quietly = TRUE))
+  BiocManager::install("org.Hs.eg.db") # human gene annotation database
+```
+
+**Part 4:**  
+For further analysis in this part the following libraries and packages are used:
+
+**Part 5:**  
+For further analysis in this part the following libraries and packages are used:
 
 
 ## Code Overview
-The repository is structured as follows:
+The R Markdown files for each analysis part are located in their respective folders. The repository is structured as follows:
+
+```
+main
+├── Data Download
+│   ├── Data Download
+│   └── Data Cleaning
+├── feature/part 1
+│   ├── 1.2 Recurrent SNV Aberrations
+│   ├── 1.3 Variant Classification and Mutation Type Breakdown
+│   ├── 1.4 Tumor Mutational Burden
+│   ├── 1.5 Mutational Signatures
+│   ├── 1.6 Co-occurence and Mututal Exclusivity
+│   ├── 1.7 Pathway-Level Mutation Aggregation
+│   ├── 1.8 Clinical Correlations with Mutation Status
+│   ├── COSMIC_v3.3.1_SBS_GRCh38
+│   └── SNV (MAF_Data) Oncoprint
+├── feature/part 2
+│   └── 2.0 sCNA Analysis
+├── feature/part 3
+│   ├── 3.1+2 Clustering Methods
+│   ├── 3.3 Visualizing Clusters
+│   └── 3.4 Characterising the Clusters
+├── feature/part 4
+│   ├── 4.5 Defining Multi-Layer Alteration Status
+│   ├── 4.6 Genome-Wide Differential Expression Between Alteration Groups
+│   └── 4.7 Comparing Perturbation Signatures Across Drivers
+├── feature/part 5
+│   ├── 5.1 KRAS Variant Level Analysis
+│   ├── 5.3 Supervised Integration, Predicting Mutation Status from Expression
+│   └── 5.6 Non-negative Matrix Factorisation (NMF) for Expression Programs
+├── docs/literature-and-proposal
+│   ├── Papers
+│   └── Project Proposal
+├── .github/workflows
+│   └── r-check.yml
+└── README.md
+```
 
 
 
