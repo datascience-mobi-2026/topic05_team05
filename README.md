@@ -1,10 +1,8 @@
 # Somatic Mutations In Cancer – Pancreatic Adenocarcinoma
 
-***
-
 Pancreatic cancer is a highly lethal disease with late diagnosis and poor survival. Its development is driven by genetic alterations, including somatic mutations such as single nucleotide variants, insertions and deletions, and copy number changes. In this project, we analyze somatic mutation data to characterize the mutational landscape of pancreatic cancer and interpret the results in the context of existing literature.
 
-***
+
 
 ## Contributors
 
@@ -18,7 +16,7 @@ This project was completed as part of the Data Analysis course in the 4th semest
 
 **Members:** Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms  
 
-***
+
 
 ## Project Description
 Pancreatic cancer is one of the most lethal cancer types worldwide. Although its incidence is relatively low compared to other cancers, it is associated with a high mortality rate. According to global cancer statistics, only a small number of cases are diagnosed each year, yet the disease accounts for a large fraction of cancer-related deaths due to its aggressive nature and late diagnosis (Dattani et al., 2024).
@@ -31,7 +29,7 @@ In this project, we focus exclusively on somatic mutations, since the available 
 
 We investigate pancreatic cancer using publicly available data from The Cancer Genome Atlas (TCGA) that provides multi-omics datasets across many cancer types (Aaltonen et al., 2020). Specifically, we analyze the TCGA-PAAD cohort to characterize the mutational landscape and explore potential patterns across patients.
 
-***
+
 
 ## Data structure
 To investigate the molecular landscape of pancreatic cancer, multiple data types are integrated in this analysis, covering genomic, transcriptomic, and clinical information. These complementary data layers allow a comprehensive characterization of tumor profiles across patients.
@@ -71,7 +69,7 @@ Gene expression data are provided as TPM (transcripts per million), a normalizat
 
 Clinical annotations stored in sample_metadata include patient information and clinical features. 
 
-***
+
 
 ## Project Structure
 To systematically analyze the TCGA-PAAD data, we divided the project into five complementary analytical parts. Each part addresses a specific biological level of the disease, ranging from individual mutations to patient-level patterns and predictive modeling.
@@ -91,20 +89,20 @@ Here, the link between DNA-level alterations and RNA expression is analyzed. The
 **Part 5: Can we use those relations to predict patients’ outcomes?**  
 The final part explores deeper relationships that are not visible through simple comparisons. It investigates whether specific mutation types are associated with distinct expression patterns and whether machine learning approaches can predict mutation status from transcriptomic data.
 
-***
+
 
 ## Installation Requirements
 
-***
+
 
 ## Code Overview
 The repository is structured as follows:
 
-***
+
 
 ## Results
 
-***
+
 
 ## References
 
@@ -124,11 +122,11 @@ The repository is structured as follows:
 14. Zhou, K., Liu, Y., Tang, C., and Zhu, H. (2025). Pancreatic Cancer: Pathogenesis and Clinical Studies. MedComm 6, e70162.
 
 
-***
+
 
 ## Use of AI
 
-***
+
 
 ## Gist
 In order to exchange small code fragments we use Gist
