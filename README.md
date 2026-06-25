@@ -119,6 +119,7 @@ The following general libraries are used throughout the project and appear repea
 library(ggplot2)
 library(ggrepel)
 library(pheatmap)
+library(survival)
 ```
 
 **Part 1:**  
@@ -148,6 +149,16 @@ For further analysis in this part the following libraries and packages are used:
 
 **Part 5:**  
 For further analysis in this part the following libraries and packages are used:
+
+```{r}
+#packages for 5.3:
+if (!require("glmnet")) install.packages("glmnet") #builds predictive models and performs automated feature selection using lasso or elastic-net regularization
+
+#packages for part 5.6: 
+if (!require("NMF")) install.packages("NMF") #performs unsupervised "soft clustering" on bulk RNA-seq data. untangles continuous, overlapping cellular signals active inside same sample
+if (!require("ggalluvial")) install.packages("ggalluvial") #extension of ggplot2 used specifically to generate multi-layer alluvial diagrams (Sankey pathing). visually maps and traces individual patient trajectories across historical subtyping frameworks
+if (!require("rstatix")) install.packages("rstatix") #statistical framework to execute multi-group non-parametric tests and exact tests across independent patient cohorts
+```
 
 
 ## Code Overview
