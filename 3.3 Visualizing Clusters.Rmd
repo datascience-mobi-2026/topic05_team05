@@ -71,10 +71,13 @@ df_pca <- data.frame(
 # factor() converts the numeric cluster labels into categorical variables to assign colors
 
 # 2. PCA colored by k-means cluster - PC1 vs. PC2
+cluster_colors <- c("1" = "#0C447C", "2" = "#D85A30", "3" = "#378ADD") # for the colors of the clusters
+
 ggplot(df_pca, aes(PC1, PC2, color = Cluster)) +
-geom_point(size = 3, alpha = 0.8) +
-theme_minimal() +
-labs(
+  geom_point(size = 3, alpha = 0.8) +
+  scale_color_manual(values = cluster_colors) +
+  theme_minimal() +
+  labs(
   title = "PCA of standardized expression datan (2000 HVGs)",
   x = paste0("PC1 (", round(explained_variance[1] * 100, 1), "% explained variance)"),
   y = paste0("PC2 (", round(explained_variance[2] * 100, 1), "% explained variance)"),
@@ -83,9 +86,10 @@ labs(
 
 # 3. PCA colored by k-means cluster - PC1 vs. PC3
 ggplot(df_pca, aes(PC1, PC3, color = Cluster)) +
-geom_point(size = 3, alpha = 0.8) +
-theme_minimal() +
-labs(
+  geom_point(size = 3, alpha = 0.8) +
+  scale_color_manual(values = cluster_colors) +
+  theme_minimal() +
+  labs(
   title = "PCA of standardized expression datan (2000 HVGs)",
   x = paste0("PC1 (", round(explained_variance[1] * 100, 1), "% explained variance)"),
   y = paste0("PC3 (", round(explained_variance[3] * 100, 1), "% explained variance)"),
@@ -108,6 +112,7 @@ df_pca$Collisson <- ifelse(is.na(collisson_named),   "Unknown", collisson_named)
 # 2. PCA colored by k-Means cluster, shape = Collisson subtype (comparison whether k=3 matches the 3 subtypes of Collisson)
 ggplot(df_pca, aes(PC1, PC2, color = Cluster, shape = Collisson)) +
   geom_point(size = 3, alpha = 0.8) +
+  scale_color_manual(values = cluster_colors) +
   theme_minimal() +
   labs(
     title = "PCA: K-Means clusters vs Collisson subtypes",
@@ -120,6 +125,7 @@ ggplot(df_pca, aes(PC1, PC2, color = Cluster, shape = Collisson)) +
 # 3. PCA colored by k-means cluster, shape = Moffitt subtype (check whether cluster 1 and 3 form one of Moffitt's two subtypes)
 ggplot(df_pca, aes(PC1, PC2, color = Cluster, shape = Moffitt)) +
   geom_point(size = 3, alpha = 0.8) +
+  scale_color_manual(values = cluster_colors) +
   theme_minimal() +
   labs(
     title = "PCA: K-Means clusters vs Moffitt subtypes",
@@ -155,6 +161,7 @@ df_umap <- data.frame(
 # 4. UMAP colored by k-Means cluster
 ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster)) +
   geom_point(size = 3, alpha = 0.8) +
+  scale_color_manual(values = cluster_colors) +
   theme_minimal() +
   labs(
     title = "UMAP of standardized expression data (2000 HVGs)",
@@ -166,6 +173,7 @@ ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster)) +
 # 5. UMAP colored by k-Means cluster, shape = Collisson subtype
 ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster, shape = Collisson)) +
   geom_point(size = 3, alpha = 0.8) +
+  scale_color_manual(values = cluster_colors) +
   theme_minimal() +
   labs(
     title = "UMAP: K-Means clusters vs Collisson subtypes",
@@ -178,6 +186,7 @@ ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster, shape = Collisson)) +
 # 6. UMAP colored by k-Means cluster, shape = Moffitt subtype
 ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster, shape = Moffitt)) +
   geom_point(size = 3, alpha = 0.8) +
+  scale_color_manual(values = cluster_colors) +
   theme_minimal() +
   labs(
     title = "UMAP: K-Means clusters vs Moffitt subtypes",
@@ -246,6 +255,12 @@ patient_clustering <- hclust(as.dist(1 - cor(log2_tpm_2000_scaled)),
 gene_clustering    <- hclust(as.dist(1 - cor(t(log2_tpm_2000_scaled))), 
                               method = "complete")
 
+# Symmetric breaks centered at 0, so the diverging color scale (blue = down, orange = up) is balanced despite skewed value range
+limit <- max(abs(range(log2_tpm_2000_scaled, na.rm = TRUE)))
+
+breaks <- seq(-limit, limit, length.out = 101)
+col_fun <- colorRampPalette(c("#0C447C", "#F2F2F0", "#D85A30"))(100)
+
 # Heatmap 1: Cluster + subtype annotations (visualize whether the k-means clusters align with etablished molecular subtypes)
 annotation_subtypes <- data.frame(
   Cluster   = factor(kmeans_2000$k3$cluster),
@@ -255,16 +270,18 @@ annotation_subtypes <- data.frame(
 )
 
 colors_subtypes <- list(
-  Cluster   = c("1" = "lightcoral", "2" = "lightgreen", "3" = "lightblue"),
-  Moffitt   = c("Basal" = "pink", "Classical" = "deeppink"),
-  Collisson = c("Classical" = "deeppink", "Exocrine" = "magenta", "QM" = "purple")
+  Cluster   = cluster_colors,
+  Moffitt   = c("Basal" = "#042C53", "Classical" = "#85B7EB"),
+  Collisson = c("Classical" = "#D85A30", "Exocrine" = "#F0997B", "QM" = "#F7DED6")
 )
 
 pheatmap(log2_tpm_2000_scaled,
+         breaks = breaks,
          show_rownames    = FALSE,
          show_colnames    = FALSE,
          annotation_col   = annotation_subtypes,
          annotation_colors = colors_subtypes,
+         color = col_fun,
          cluster_rows     = gene_clustering,
          cluster_cols     = patient_clustering,
          main = "Expression Heatmap - Cluster & Subtypes")
@@ -280,18 +297,20 @@ annotation_mutations <- data.frame(
 )
 
 colors_mutations <- list(
-  Cluster = c("1" = "lightcoral", "2" = "lightgreen", "3" = "lightblue"),
-  KRAS    = c("not mutated" = "white", "mutated" = "orange"),
-  TP53    = c("not mutated" = "white", "mutated" = "orange"),
-  SMAD4   = c("not mutated" = "white", "mutated" = "orange"),
-  CDKN2A  = c("not mutated" = "white", "mutated" = "orange")
+  Cluster = cluster_colors,
+  KRAS    = c("not mutated" = "white", "mutated" = "#F0997B"),
+  TP53    = c("not mutated" = "white", "mutated" = "#F0997B"),
+  SMAD4   = c("not mutated" = "white", "mutated" = "#F0997B"),
+  CDKN2A  = c("not mutated" = "white", "mutated" = "#F0997B")
 )
 
 pheatmap(log2_tpm_2000_scaled,
+         breaks = breaks,
          show_rownames    = FALSE,
          show_colnames    = FALSE,
          annotation_col   = annotation_mutations,
          annotation_colors = colors_mutations,
+         color = col_fun,
          cluster_rows     = gene_clustering,
          cluster_cols     = patient_clustering,
          main = "Expression Heatmap - Driver Mutations")
@@ -306,27 +325,30 @@ annotation_clinical <- data.frame(
 )
 
 colors_clinical <- list(
-  Cluster = c("1" = "lightcoral", "2" = "lightgreen", "3" = "lightblue"),
-  Stage   = c("Stage 0"   = "lightyellow",
-              "Stage 0a"  = "lightyellow",
-              "Stage IA"  = "yellow",
-              "Stage IB"  = "gold",
-              "Stage IIA" = "orange",
-              "Stage IIB" = "darkorange",
-              "Stage III" = "red",
-              "Stage IV"  = "darkred"),
-  Grade   = c("G1" = "lightyellow",
-              "G2" = "yellow",
-              "G3" = "orange",
-              "G4" = "red",
-              "GX" = "grey")
+  Cluster = cluster_colors,
+ Stage   = c("Stage 0"   = "#E6F1FB",
+              "Stage 0a"  = "#E6F1FB",
+              "Stage IA"  = "#A8C9DE",
+              "Stage IB"  = "#85B7EB",
+              "Stage IIA" = "#378ADD",
+              "Stage IIB" = "#185FA5",
+              "Stage III" = "#0C447C",
+              "Stage IV"  = "#042C53"),
+  Grade   = c("G1" = "#FAECE7",
+              "G2" = "#F0997B",
+              "G3" = "#D85A30",
+              "G4" = "#8B2E1A",
+              "GX" = "#F2F2F0"),
+ Age     = colorRampPalette(c("#FFFFFF", "#042C53"))(100)
 )
 
 pheatmap(log2_tpm_2000_scaled,
+         breaks = breaks,
          show_rownames    = FALSE,
          show_colnames    = FALSE,
          annotation_col   = annotation_clinical,
          annotation_colors = colors_clinical,
+         color = col_fun,
          cluster_rows     = gene_clustering,
          cluster_cols     = patient_clustering,
          main = "Expression Heatmap - Clinical Variables")

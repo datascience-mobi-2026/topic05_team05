@@ -39,14 +39,14 @@ sample_log2 <- sample(log2_values, 1000)
 hist(sample_raw,
      main = "Raw TPM values",
      xlab = "TPM",
-     col = "lightskyblue",
+     col = "#378ADD",
      breaks = 200,
      xlim = c(0, 100)) # limit x-axis to exclude extreme outliers
 
 hist(sample_log2,
      main = "Log2-tranformed TPM values",
      xlab = "log2(TPM + 1)",
-     col = "lightskyblue",
+     col = "#378ADD",
      breaks = 200)
 ```
 
@@ -129,23 +129,31 @@ Since several subtype classification systems are considered throughout this anal
 plot_correlation_heatmap <- function(scaled_matrix, title) {
   similarities <- cor(scaled_matrix, method = "pearson") # Pearson patient-patient correlation matrix
   diag(similarities) <- NA # prevents the self-correlating diagonal to dominate the plot (appears grey)
+  
   annotation <- data.frame(
     Moffitt_Subtype = as.factor(moffitt_named),
     Collisson_Subtype = as.factor(collisson_named),
     Bailey_Subtype = as.factor(bailey_named)
     ) # color is assigned to each subtype of each author
+  
   annotation_colors <- list(
-    Moffitt_Subtype = c("Basal" = "darkorange3", "Classical" = "orange"),
-    Collisson_Subtype = c("Classical" = "lightgreen", "Exocrine" = "darkgreen", "QM" = "green3"),
-    Bailey_Subtype = c("Squamous" = "pink", "Immunogenic" = "magenta", "Progenitor" = "purple", "ADEX" = "deeppink")
+    Moffitt_Subtype = c("Basal" = "#042C53", "Classical" = "#85B7EB"),
+    Collisson_Subtype = c("Classical" = "#D85A30", "Exocrine" = "#F0997B", "QM" = "#F7DED6"),
+    Bailey_Subtype = c("Squamous" = "#0C447C", "Immunogenic" = "#185FA5", "Progenitor" = "#378ADD", "ADEX" = "#D7EAFD")
   ) # defines the assigned subtype colors
+  
   rownames(annotation) <- colnames(similarities) # match patient IDs (which subtype label belongs to which patient)
+  
+  col_fun <- colorRampPalette(c("#0C447C", "#F2F2F0", "#D85A30"))(100)
+  
   pheatmap(similarities,
            show_rownames = FALSE, # hides patient IDs
            show_colnames = FALSE,
            annotation_col = annotation, # adds subtype color bar
            annotation_row = annotation,
            annotation_colors = annotation_colors,
+           color = col_fun,
+           na_col = "#F2F2F0",
            main = title)
 }
 
