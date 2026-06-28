@@ -158,6 +158,14 @@ if (!require("glmnet")) install.packages("glmnet") #builds predictive models and
 if (!require("NMF")) install.packages("NMF") #performs unsupervised "soft clustering" on bulk RNA-seq data. untangles continuous, overlapping cellular signals active inside same sample
 if (!require("ggalluvial")) install.packages("ggalluvial") #extension of ggplot2 used specifically to generate multi-layer alluvial diagrams (Sankey pathing). visually maps and traces individual patient trajectories across historical subtyping frameworks
 if (!require("rstatix")) install.packages("rstatix") #statistical framework to execute multi-group non-parametric tests and exact tests across independent patient cohorts
+
+#packages for 5.7:
+if (!require("utils")) install.packages("utils") #Handles basic file operations, web unzipping, and remote URL downloads for massive matrices
+if (!require("remotes")) install.packages("remotes") #allows direct download and installation of packages hosted on GitHub repositories
+BiocManager::install(c("sva", "preprocessCore", "genefilter"), update = FALSE, ask = FALSE) #infrastructure used internally by oncoPredict to handle batch corrections and matrix normalization
+remotes::install_github("HuangLabUMN/oncoPredict", force = TRUE, upgrade = "never") #Installs the specialized machine learning tool from the creators' repository
+
+library(oncoPredict) #The machine learning tool used to calculate patient drug sensitivities using ridge-regression modeling
 ```
 
 
