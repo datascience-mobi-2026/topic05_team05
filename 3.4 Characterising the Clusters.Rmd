@@ -165,11 +165,11 @@ plot_volcano <- function(DE_result, cluster_name, effect_threshold = 1, p_thresh
   
   ggplot(DE_result, aes(x = effect_size, y = -log10(p_adj), color = direction)) +
     geom_point(alpha = 0.6, size = 1.5) +
-    scale_color_manual(values = c("Upregulated" = "red",
-                                  "Downregulated" = "blue",
-                                  "Not significant" = "grey")) +
-    geom_vline(xintercept = c(-effect_threshold, effect_threshold), linetype = "dashed", color = "black") +
-    geom_hline(yintercept = -log10(p_threshold), linetype = "dashed", color = "black") +
+    scale_color_manual(values = c("Upregulated" = "#D85A30",
+                                  "Downregulated" = "#0C447C",
+                                  "Not significant" = "#B8B8B6")) +
+    geom_vline(xintercept = c(-effect_threshold, effect_threshold), linetype = "dashed", color = "#8A8A87") +
+    geom_hline(yintercept = -log10(p_threshold), linetype = "dashed", color = "#8A8A87") +
     geom_text_repel(data = top_genes, aes(label = gene_name), 
                     size = 3, max.overlaps = Inf, show.legend = FALSE) +
     theme_minimal() +
@@ -328,9 +328,9 @@ diagnosis_df <- diagnosis_df[!is.na(diagnosis_df$diagnosis), ]
 ggplot(diagnosis_df, aes(x = cluster, fill = diagnosis_group)) +
   geom_bar(position = "fill") +
   scale_fill_manual(values = c(
-    "Ductal adenocarcinoma (PDAC)" = "blue",
-    "Neuroendocrine carcinoma"     = "red",
-    "Other"                        = "grey"
+    "Ductal adenocarcinoma (PDAC)" = "#0C447C",
+    "Neuroendocrine carcinoma"     = "#D85A30",
+    "Other"                        = "#B8B8B6"
   )) +
   scale_y_continuous(labels = scales::percent) +
   theme_minimal() +
@@ -442,14 +442,14 @@ p_adj_matrix <- data.frame(
 rownames(p_adj_matrix) <- mutation_enrichment_cluster1$gene
 p_adj_matrix <- p_adj_matrix[rownames(odds_ratio_matrix), ]
 
-significance_labels <- ifelse(p_adj_matrix < 0.05, "*", "") # significant genes are labeled with *
+significance_labels <- ifelse(p_adj_matrix < 0.05, "!", "") # significant genes are labeled with !
 
 # 4. Plot heatmap
 pheatmap(odds_ratio_matrix,
          display_numbers = significance_labels,
          cluster_rows    = FALSE,
          cluster_cols    = FALSE,
-         color           = colorRampPalette(c("blue", "white", "red"))(100),
+         color           = colorRampPalette(c("#0C447C", "#FFFFFF", "#D85A30"))(100),
          main            = "Mutation enrichment (log2 odds ratio) per cluster\n* = p_adj < 0.05")
 ```
 
@@ -510,7 +510,7 @@ cna_results
 ggplot(cna_df, aes(x = cluster, y = cna_burden, fill = cluster)) +
   geom_boxplot(outlier.shape = NA, alpha = 0.7) +
   geom_jitter(width = 0.15, alpha = 0.5, size = 1.5) + # points (patients) are not stacked for better visulaization
-  scale_fill_manual(values = c("1" = "lightcoral", "2" = "lightgreen", "3" = "lightblue")) +
+  scale_fill_manual(values = c("1" = "#0C447C", "2" = "#D85A30", "3" = "#378ADD")) +
   theme_minimal() +
   labs(
     title = "CNA burden per cluster",
@@ -619,8 +619,24 @@ Cluster 2 is enriched for early tumor stages (Stage 0a-IIB, no Stage III or IV c
 To visualize these differences directly, we plot the proportion of each stage and grade category per cluster as stacked barplots.
 
 ```{r clinical_distribution_plots}
+stage_colors <- c("Stage 0"   = "#E6F1FB",
+                   "Stage 0a"  = "#E6F1FB",
+                   "Stage IA"  = "#A8C9DE",
+                   "Stage IB"  = "#85B7EB",
+                   "Stage IIA" = "#378ADD",
+                   "Stage IIB" = "#185FA5",
+                   "Stage III" = "#0C447C",
+                   "Stage IV"  = "#042C53")
+
+grade_colors <- c("G1" = "#FAECE7",
+                   "G2" = "#F0997B",
+                   "G3" = "#D85A30",
+                   "G4" = "#8B2E1A",
+                   "GX" = "#F2F2F0")
+
 ggplot(clinical_df, aes(x = factor(cluster), fill = stage)) +
   geom_bar(position = "fill") +
+  scale_fill_manual(values = stage_colors) +
   scale_y_continuous(labels = scales::percent) +
   theme_minimal() +
   labs(
@@ -632,6 +648,7 @@ ggplot(clinical_df, aes(x = factor(cluster), fill = stage)) +
 
 ggplot(clinical_df, aes(x = factor(cluster), fill = grade)) +
   geom_bar(position = "fill") +
+  scale_fill_manual(values = grade_colors) +
   scale_y_continuous(labels = scales::percent) +
   theme_minimal() +
   labs(

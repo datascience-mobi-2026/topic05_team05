@@ -266,7 +266,7 @@ plot(1:10, wss_2000,
      pch = 19,          
      xlab = "Number of clusters k",
      ylab = "Total within-cluster sum of squares",
-     main = "Elbow Plot - 500 HVGs")
+     main = "Elbow Plot - 2000 HVGs")
 ```
 
 Another common approach for determining the optimal number of clusters is the silhouette method. This method measures how similar a data point is to its own cluster compared to other clusters. Silhouette values range from −1 to 1, where higher values indicate better cluster separation. The optimal number of clusters is typically chosen as the k with the highest average silhouette score.
