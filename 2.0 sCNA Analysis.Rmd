@@ -1,5 +1,10 @@
+---
+title: "2.0 sCNA Analysis"
+authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+output: html_document
+---
 
-#Path 2 - sCNA Analysis 
+
 What are the recurrent somatic copy number aberrations in PAAD,
 how do they relate to the known driver genes, 
 how can they be visualised alongside the SNV data
