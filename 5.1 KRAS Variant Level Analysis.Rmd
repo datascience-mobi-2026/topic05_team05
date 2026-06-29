@@ -1,4 +1,8 @@
-#Path 5.1 KRAS Variant-level Analysis
+---
+title: "5.1 KRAS Variant-level Analysis"
+authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+output: html_document
+---
 
 Do different KRAS amino acid substitutions produce different downstream transcriptional outputs?
 KRAS is mutated in around 90% of PAAD patients, but what are its specific substitutions? Those matter greatly. 
