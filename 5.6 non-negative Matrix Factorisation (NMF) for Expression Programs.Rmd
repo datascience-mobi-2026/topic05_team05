@@ -1,4 +1,9 @@
-Non-negative Matrix Factorisation (NFM) for Expression Programs 
+---
+title: "Non-negative Matrix Factorisation (NFM) for Expression Programs"
+authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+output: html_document
+---
+
 
 #Can we predict cell states, so distinct transcriptional programs currently active in PAAD patients? 
 
