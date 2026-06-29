@@ -1,5 +1,8 @@
-Phase 6: Translational Drug Discovery Pipeline
-
+---
+title: "5.7 Translational Drug Discovery Pipeline"
+authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+output: html_document
+---
 
 
 While transcriptomic classification using Non-Negative Matrix Factorization (NMF) provides valuable insight into the biological heterogeneity of pancreatic cancer, translating these expression patterns into viable clinical options represents a fundamental challenge in precision oncology. To bridge this gap, this section deploys the "oncoPredict" machine learning pipeline. 
