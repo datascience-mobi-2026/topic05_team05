@@ -1,4 +1,9 @@
-5.3 Supervised Integration: Predicting Mutation Status from Expression
+---
+title: "5.3 Supervised Integration: Predicting Mutation Status from Expression"
+authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+output: html_document
+---
+
 
 Here we want to analyze if we can predict whether a patient carries a specific mutation from their gene expression profile alone
 So instead of looking at the mutation and then the changed expression, we ask is expression can lead to mutation. 
