@@ -1019,8 +1019,7 @@ combined_df <- merge(combined_df,
                                   "days_to_death",
                                   "days_to_last_follow_up",
                                   "ajcc_pathologic_stage",
-                                  "age_at_diagnosis",
-                                  "gender")], 
+                                  "age_at_diagnosis")], 
                      by = "short_barcode")
 
 dim(combined_df)
