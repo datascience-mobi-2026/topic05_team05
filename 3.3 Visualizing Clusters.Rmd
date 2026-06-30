@@ -259,7 +259,7 @@ gene_clustering    <- hclust(as.dist(1 - cor(t(log2_tpm_2000_scaled))),
 limit <- max(abs(range(log2_tpm_2000_scaled, na.rm = TRUE)))
 
 breaks <- seq(-limit, limit, length.out = 101)
-col_fun <- colorRampPalette(c("#0C447C", "#F2F2F0", "#D85A30"))(100)
+col_fun <- colorRampPalette(c("#0C447C", "#FFFFFF", "#D85A30"))(100)
 
 # Heatmap 1: Cluster + subtype annotations (visualize whether the k-means clusters align with etablished molecular subtypes)
 annotation_subtypes <- data.frame(
@@ -298,10 +298,10 @@ annotation_mutations <- data.frame(
 
 colors_mutations <- list(
   Cluster = cluster_colors,
-  KRAS    = c("not mutated" = "white", "mutated" = "#F0997B"),
-  TP53    = c("not mutated" = "white", "mutated" = "#F0997B"),
-  SMAD4   = c("not mutated" = "white", "mutated" = "#F0997B"),
-  CDKN2A  = c("not mutated" = "white", "mutated" = "#F0997B")
+  KRAS    = c("not mutated" = "#FFFFFF", "mutated" = "#F0997B"),
+  TP53    = c("not mutated" = "#FFFFFF", "mutated" = "#F0997B"),
+  SMAD4   = c("not mutated" = "#FFFFFF", "mutated" = "#F0997B"),
+  CDKN2A  = c("not mutated" = "#FFFFFF", "mutated" = "#F0997B")
 )
 
 pheatmap(log2_tpm_2000_scaled,
@@ -326,9 +326,9 @@ annotation_clinical <- data.frame(
 
 colors_clinical <- list(
   Cluster = cluster_colors,
- Stage   = c("Stage 0"   = "#E6F1FB",
-              "Stage 0a"  = "#E6F1FB",
-              "Stage IA"  = "#A8C9DE",
+ Stage   = c("Stage 0"   = "#E7F1FB",
+              "Stage 0a"  = "#E7F1FB",
+              "Stage IA"  = "#BBDAF8",
               "Stage IB"  = "#85B7EB",
               "Stage IIA" = "#378ADD",
               "Stage IIB" = "#185FA5",
@@ -337,8 +337,8 @@ colors_clinical <- list(
   Grade   = c("G1" = "#FAECE7",
               "G2" = "#F0997B",
               "G3" = "#D85A30",
-              "G4" = "#8B2E1A",
-              "GX" = "#F2F2F0"),
+              "G4" = "#6F2B15",
+              "GX" = "#F2F2F2"),
  Age     = colorRampPalette(c("#FFFFFF", "#042C53"))(100)
 )
 

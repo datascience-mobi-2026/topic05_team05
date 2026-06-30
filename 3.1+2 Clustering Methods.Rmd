@@ -144,7 +144,7 @@ plot_correlation_heatmap <- function(scaled_matrix, title) {
   
   rownames(annotation) <- colnames(similarities) # match patient IDs (which subtype label belongs to which patient)
   
-  col_fun <- colorRampPalette(c("#0C447C", "#F2F2F0", "#D85A30"))(100)
+  col_fun <- colorRampPalette(c("#0C447C", "#FFFFFF", "#D85A30"))(100)
   
   pheatmap(similarities,
            show_rownames = FALSE, # hides patient IDs

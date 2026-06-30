@@ -167,9 +167,9 @@ plot_volcano <- function(DE_result, cluster_name, effect_threshold = 1, p_thresh
     geom_point(alpha = 0.6, size = 1.5) +
     scale_color_manual(values = c("Upregulated" = "#D85A30",
                                   "Downregulated" = "#0C447C",
-                                  "Not significant" = "#B8B8B6")) +
-    geom_vline(xintercept = c(-effect_threshold, effect_threshold), linetype = "dashed", color = "#8A8A87") +
-    geom_hline(yintercept = -log10(p_threshold), linetype = "dashed", color = "#8A8A87") +
+                                  "Not significant" = "#BFBFBF")) +
+    geom_vline(xintercept = c(-effect_threshold, effect_threshold), linetype = "dashed", color = "#7F7F7F") +
+    geom_hline(yintercept = -log10(p_threshold), linetype = "dashed", color = "#7F7F7F") +
     geom_text_repel(data = top_genes, aes(label = gene_name), 
                     size = 3, max.overlaps = Inf, show.legend = FALSE) +
     theme_minimal() +
@@ -330,7 +330,7 @@ ggplot(diagnosis_df, aes(x = cluster, fill = diagnosis_group)) +
   scale_fill_manual(values = c(
     "Ductal adenocarcinoma (PDAC)" = "#0C447C",
     "Neuroendocrine carcinoma"     = "#D85A30",
-    "Other"                        = "#B8B8B6"
+    "Other"                        = "#BFBFBF"
   )) +
   scale_y_continuous(labels = scales::percent) +
   theme_minimal() +
@@ -619,20 +619,20 @@ Cluster 2 is enriched for early tumor stages (Stage 0a-IIB, no Stage III or IV c
 To visualize these differences directly, we plot the proportion of each stage and grade category per cluster as stacked barplots.
 
 ```{r clinical_distribution_plots}
-stage_colors <- c("Stage 0"   = "#E6F1FB",
-                   "Stage 0a"  = "#E6F1FB",
-                   "Stage IA"  = "#A8C9DE",
-                   "Stage IB"  = "#85B7EB",
-                   "Stage IIA" = "#378ADD",
-                   "Stage IIB" = "#185FA5",
-                   "Stage III" = "#0C447C",
-                   "Stage IV"  = "#042C53")
+stage_colors <- c("Stage 0"   = "#E7F1FB",
+                  "Stage 0a"  = "#E7F1FB",
+                  "Stage IA"  = "#BBDAF8",
+                  "Stage IB"  = "#85B7EB",
+                  "Stage IIA" = "#378ADD",
+                  "Stage IIB" = "#185FA5",
+                  "Stage III" = "#0C447C",
+                  "Stage IV"  = "#042C53")
 
 grade_colors <- c("G1" = "#FAECE7",
-                   "G2" = "#F0997B",
-                   "G3" = "#D85A30",
-                   "G4" = "#8B2E1A",
-                   "GX" = "#F2F2F0")
+                  "G2" = "#F0997B",
+                  "G3" = "#D85A30",
+                  "G4" = "#6F2B15",
+                  "GX" = "#F2F2F2")
 
 ggplot(clinical_df, aes(x = factor(cluster), fill = stage)) +
   geom_bar(position = "fill") +
