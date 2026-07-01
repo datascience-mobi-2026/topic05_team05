@@ -1,5 +1,5 @@
 ---
-title: "5.7 Translational Drug Discovery Pipeline"
+title: "5.5 Translational Drug Discovery Pipeline"
 authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
 output: html_document
 ---
@@ -15,7 +15,7 @@ Our primary objectives are to:
 
 
 
-Before proceeding, it is necesarry to have run the previous Rmd "5.6-non-negative Matrix Factorisation" just as "2.0 sCNA Analysis". 
+Before proceeding, it is necesarry to have run the previous Rmd "5.4-non-negative Matrix Factorisation" just as "2.0 sCNA Analysis". 
 
 
 
@@ -188,7 +188,7 @@ industry-standard algorithm called ComBat, which uses Empirical Bayes mathematic
 
 
 # Mapping found patient groups to predicted drug sensitivity matrix to see which clinical subtypes are vulnerable to which drugs
-the patient groups refer to the k=5 groups we found in 5.6. 
+the patient groups refer to the k=5 groups we found in 5.4. 
 
 Preparing the Data
 ```{r}
@@ -225,7 +225,7 @@ merged_drug_clinical <- merge(patient_drug_mapping, drug_df, by = "short_barcode
 
 
 Kruskal-wallis and Dunns Post Hoc Test 
-(for more informations on those, see 5.6)
+(for more informations on those, see 5.4)
 ```{r}
 #Kruskal wallis
 
@@ -252,7 +252,7 @@ print(head(top_significant_drugs, 5))
 
 
 #Dunns Post Hoc test 
-#same code as in 5.6 
+#same code as in 5.4
 target_drug <- top_significant_drugs$Drug[1]
 dunn_formula <- as.formula(paste0("`", target_drug, "` ~ nmf_group"))
 dunn_drug <- dunn_test(merged_drug_clinical, 
@@ -282,12 +282,12 @@ rownames(heatmap_data) <- c("C1: Neuroendocrine",
                             "C5: Basal")
 heatmap_data$Group <- NULL
 
-# Plotting  layout style from 5.6
+# Plotting  layout style from 5.4
 # Transposing the data using t() so that the 5 NMF Components are columns 
 # 10 Drugs are rows. 
 pheatmap_input <- t(heatmap_data)
 
-# Generate the plot as in 5.6
+# Generate the plot as in 5.4
 pheatmap(pheatmap_input, 
          cluster_rows = TRUE,   # Cluster the 10 drugs
          cluster_cols = TRUE,   # Clusters the 5 programs
@@ -331,11 +331,11 @@ Might explain good survival rate
 
 
 #sensitivity test 
-since C1 did skew our survivability results in 5.6, we will se if the same effect will be seen in the drug prediction pipeline 
+since C1 did skew our survivability results in 5.4, we will se if the same effect will be seen in the drug prediction pipeline 
 Since it will basically be the same code as above with the exclusion of C1, we will run this as one big chunk
 ```{r}
 # Filtering our merged drug-clinical data frame to remove Component 1
-# same as in 5.6
+# same as in 5.4
 merged_drug_filtered <- subset(merged_drug_clinical, nmf_group != 1)
 
 # we now only have k=4 instead of k=5, so we need to drop the factor level 
@@ -393,7 +393,7 @@ rownames(filtered_heatmap_data) <- c("C2: Classical",
                                      "C5: Basal")
 filtered_heatmap_data$Group <- NULL
 
-# Plot just as in 5.6 and above 
+# Plot just as in 5.4 and above 
 pheatmap(t(filtered_heatmap_data), 
          cluster_rows = TRUE,   
          cluster_cols = TRUE,   
@@ -562,7 +562,7 @@ Since both Kras and TP53 mutations are highly complex, so is the drug therapy, t
 
 In summary, this translational pipeline successfully advanced our descriptive molecular subtyping into concrete, data-driven therapeutic strategies. Global cross-cohort screening initially revealed an absolute segregation between a hyper-sensitive microenvironment cluster (notably the immune-dense C4 cohort) and a highly chemoresistant malignant epithelial block consisting of C2 (Classical) and C5 (Basal-like) tumors. 
 
-Crucially, our rigorous clinical stress test confirmed that while our previous survival timelines collapsed upon the removal of the neuroendocrine outgroup (C1) in 5.6, our drug sensitivity landscapes remained completely intact and highly significant across the remaining true pancreatic ductal adenocarcinomas (PDAC). 
+Crucially, our rigorous clinical stress test confirmed that while our previous survival timelines collapsed upon the removal of the neuroendocrine outgroup (C1) in 5.4, our drug sensitivity landscapes remained completely intact and highly significant across the remaining true pancreatic ductal adenocarcinomas (PDAC). 
 This validation highlights that therapeutic divergence is a stable, biological feature inherent to true malignant programs.
 
 Finally, our subtyping and mutational target screens reproduced known oncology realities:
