@@ -132,14 +132,17 @@ For further analysis in this part the following libraries and packages are used:
 For further analysis in this part the following libraries and packages are used:
 
 ```{r}
-library(cluster) # clustering methods for data grouping (3.1+2)
-library(umap)    # dimensionality reduction for visualization (3.3)
+# packages for 3.1:
+library(cluster) # clustering methods for data grouping
 
-# packages for over-representation analysis (ORA) and enrichment (3.4)
+# packages for 3.2: 
+library(umap) # dimensionality reduction for visualization
+
+# packages for 3.2: 
 if (!require("clusterProfiler", quietly = TRUE))
   BiocManager::install("clusterProfiler")
 if (!require("msigdbr", quietly = TRUE))
-  BiocManager::install("msigdbr")
+  BiocManager::install("msigdbr") # over-representation analysis (ORA) and pathway enrichment
 if (!require("org.Hs.eg.db", quietly = TRUE))
   BiocManager::install("org.Hs.eg.db") # human gene annotation database
 ```
@@ -151,15 +154,15 @@ For further analysis in this part the following libraries and packages are used:
 For further analysis in this part the following libraries and packages are used:
 
 ```{r}
-#packages for 5.3:
+# packages for 5.3:
 if (!require("glmnet")) install.packages("glmnet") #builds predictive models and performs automated feature selection using lasso or elastic-net regularization
 
-#packages for part 5.6: 
+# packages for part 5.6: 
 if (!require("NMF")) install.packages("NMF") #performs unsupervised "soft clustering" on bulk RNA-seq data. untangles continuous, overlapping cellular signals active inside same sample
 if (!require("ggalluvial")) install.packages("ggalluvial") #extension of ggplot2 used specifically to generate multi-layer alluvial diagrams (Sankey pathing). visually maps and traces individual patient trajectories across historical subtyping frameworks
 if (!require("rstatix")) install.packages("rstatix") #statistical framework to execute multi-group non-parametric tests and exact tests across independent patient cohorts
 
-#packages for 5.7:
+# packages for 5.7:
 if (!require("utils")) install.packages("utils") #Handles basic file operations, web unzipping, and remote URL downloads for massive matrices
 if (!require("remotes")) install.packages("remotes") #allows direct download and installation of packages hosted on GitHub repositories
 BiocManager::install(c("sva", "preprocessCore", "genefilter"), update = FALSE, ask = FALSE) #infrastructure used internally by oncoPredict to handle batch corrections and matrix normalization
@@ -190,17 +193,19 @@ main
 ├── feature/part 2
 │   └── 2.0 sCNA Analysis
 ├── feature/part 3
-│   ├── 3.1+2 Clustering Methods
-│   ├── 3.3 Visualizing Clusters
-│   └── 3.4 Characterising the Clusters
+│   ├── 3.1 Clustering Methods
+│   ├── 3.2 Visualizing Clusters
+│   └── 3.3 Characterising the Clusters
 ├── feature/part 4
 │   ├── 4.5 Defining Multi-Layer Alteration Status
 │   ├── 4.6 Genome-Wide Differential Expression Between Alteration Groups
 │   └── 4.7 Comparing Perturbation Signatures Across Drivers
 ├── feature/part 5
 │   ├── 5.1 KRAS Variant Level Analysis
+│   ├── 5.2 WGCNA Co-Expression Network Analysis
 │   ├── 5.3 Supervised Integration, Predicting Mutation Status from Expression
-│   └── 5.6 Non-negative Matrix Factorisation (NMF) for Expression Programs
+│   ├── 5.4 Non-negative Matrix Factorisation (NMF) for Expression Programs
+│   └── 5.5 Translational Drug Discovery Pipeline
 ├── docs/literature-and-proposal
 │   ├── Papers
 │   └── Project Proposal
@@ -220,8 +225,8 @@ main
 1. Aaltonen, L.A., Abascal, F., Abeshouse, A., Aburatani, H., Adams, D.J., Agrawal, N., Ahn, K.S., Ahn, S.-M., Aikata, H., Akbani, R., et al. (2020). Pan-cancer analysis of whole genomes. Nature 578, 82-93.
 2. Bailey, P., Chang, D.K., Nones, K., Johns, A.L., Patch, A.-M., Gingras, M.-C., Miller, D.K., Christ, A.N., Bruxner, T.J.C., Quinn, M.C., et al. (2016). Genomic analyses identify molecular subtypes of pancreatic cancer. Nature 531, 47-52.
 3. Collisson, E.A., Sadanandam, A., Olson, P., Gibb, W.J., Truitt, M., Gu, S., Cooc, J., Weinkle, J., Kim, G.E., Jakkula, L., et al. (2011). Subtypes of pancreatic ductal adenocarcinoma and their differing responses to therapy. Nature Medicine 17, 500-503.
-4. Dattani, S., Samborska, V., Ritchie, H., and Roser, M. (2024). Cancer deaths by type, World, 2023. https://ourworldindata.org/cancer (Accessed: 23.06.2026)
-5. Dattani, S., Samborska, V., Ritchie, H., and Roser, M. (2024). Share of population with cancer by type, World, 2023. https://ourworldindata.org/cancer (Accessed: 23.06.2026)
+4. Dattani, S., Samborska, V., Ritchie, H., and Roser, M. (2024). Cancer deaths by type, World, 2023. `https://ourworldindata.org/cancer` (Accessed: 23.06.2026)
+5. Dattani, S., Samborska, V., Ritchie, H., and Roser, M. (2024). Share of population with cancer by type, World, 2023. `https://ourworldindata.org/cancer` (Accessed: 23.06.2026)
 6. Hariharan, D., Saied, A., and Kocher, H.M. (2008). Analysis of mortality rates for pancreatic cancer across the world. HPB 10, 58-62.
 7. Horak, P., Heining, C., Kreutzfeldt, S., Hutter, B., Mock, A., Hüllein, J., Fröhlich, M., Uhrig, S., Jahn, A., Rump, A., et al. (2021). Comprehensive Genomic and Transcriptomic Analysis for Guiding Therapeutic Decisions in Patients with Rare Cancers. Cancer Discovery 11, 2780-2795.
 8. Liberzon, A., Birger, C., Thorvaldsdóttir, H., Ghandi, M., Mesirov, Jill P., and Tamayo, P. (2015). The Molecular Signatures Database Hallmark Gene Set Collection. Cell Systems 1, 417-425.
