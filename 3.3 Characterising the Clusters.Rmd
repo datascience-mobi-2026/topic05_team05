@@ -1,5 +1,5 @@
 ---
-title: "3.4 Characterising the Clusters"
+title: "3.3 Characterising the Clusters"
 author: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
 output: html_document
 ---

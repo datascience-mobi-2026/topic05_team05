@@ -1,5 +1,5 @@
 ---
-title: "3.3 Visualizing Clusters"
+title: "3.2 Visualizing Clusters"
 authors: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
 output: html_document
 ---
