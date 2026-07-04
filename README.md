@@ -220,7 +220,7 @@ main/
 
 ## Results
 
-The repository also contains the original [project Proposal](Documents/Project%20Proposal.pdf) outlining the study objectives and analysis plan, as well as the final [project Poster](Documents/Project%20Poster.pdf) summarizing the main findings.
+The repository also contains the original [project proposal](Documents/Project%20Proposal.pdf) outlining the study objectives and analysis plan, as well as the final [project poster](Documents/Project%20Poster.pdf) summarizing the main findings.
 
 
 
