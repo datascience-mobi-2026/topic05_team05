@@ -1,4 +1,4 @@
-# Somatic Mutations In Cancer – Pancreatic Adenocarcinoma
+# Somatic Mutations In Cancer: Pancreatic Adenocarcinoma
 
 Pancreatic cancer is a highly lethal disease with late diagnosis and poor survival. Its development is driven by genetic alterations, including somatic mutations such as single nucleotide variants, insertions and deletions, and copy number changes. In this project, we analyze somatic mutation data to characterize the mutational landscape of pancreatic cancer and interpret the results in the context of existing literature.
 
@@ -6,7 +6,7 @@ Pancreatic cancer is a highly lethal disease with late diagnosis and poor surviv
 
 ## Contributors
 
-This project was completed as part of the Data Analysis course in the 4th semester of the Molecular Biotechnology program at Heidelberg University.
+This project was completed as part of the Data Analysis course in the 4th semester of the Molecular Biotechnology program at IPMB of Heidelberg University.
 
 **Project group:** 5.5 - Somatic Mutations, PAAD
 
@@ -109,8 +109,7 @@ if (!require("BiocManager", quietly = TRUE))
 BiocManager::install(c("TCGAbiolinks", "maftools", "SummarizedExperiment", "RTCGAToolbox"))
 ```
 
-Detailed instructions on how to download and extract the required datasets can be found in the "Data Download"
-document.
+Detailed instructions on how to download and extract the required datasets can be found in the [Data Download](Data%20Download/Data%20Download.Rmd) document.
 
 **General Libraries:**  
 The following general libraries are used throughout the project and appear repeatedly across different analysis steps. These are standard packages commonly employed for data visualization, processing, and downstream analyses. Please ensure that all corresponding packages are installed prior to running any part of the workflow.
@@ -176,47 +175,52 @@ library(oncoPredict) #The machine learning tool used to calculate patient drug s
 The R Markdown files for each analysis part are located in their respective folders. The repository is structured as follows:
 
 ```
-main
-├── Data Download
-│   ├── Data Download
-│   └── Data Cleaning
-├── feature/part 1
-│   ├── 1.2 Recurrent SNV Aberrations
-│   ├── 1.3 Variant Classification and Mutation Type Breakdown
-│   ├── 1.4 Tumor Mutational Burden
-│   ├── 1.5 Mutational Signatures
-│   ├── 1.6 Co-occurence and Mututal Exclusivity
-│   ├── 1.7 Pathway-Level Mutation Aggregation
-│   ├── 1.8 Clinical Correlations with Mutation Status
-│   ├── COSMIC_v3.3.1_SBS_GRCh38
-│   └── SNV (MAF_Data) Oncoprint
-├── feature/part 2
-│   └── 2.0 sCNA Analysis
-├── feature/part 3
-│   ├── 3.1 Clustering Methods
-│   ├── 3.2 Visualizing Clusters
-│   └── 3.3 Characterising the Clusters
-├── feature/part 4
-│   ├── 4.5 Defining Multi-Layer Alteration Status
-│   ├── 4.6 Genome-Wide Differential Expression Between Alteration Groups
-│   └── 4.7 Comparing Perturbation Signatures Across Drivers
-├── feature/part 5
-│   ├── 5.1 KRAS Variant Level Analysis
-│   ├── 5.2 WGCNA Co-Expression Network Analysis
-│   ├── 5.3 Supervised Integration, Predicting Mutation Status from Expression
-│   ├── 5.4 Non-negative Matrix Factorisation (NMF) for Expression Programs
-│   └── 5.5 Translational Drug Discovery Pipeline
-├── docs/literature-and-proposal
-│   ├── Papers
-│   └── Project Proposal
-├── .github/workflows
-│   └── r-check.yml
+main/
+├── Data Download/
+│   ├── Data Download.Rmd
+│   └── Data Cleaning.Rmd
+├── Documents/
+│   ├── Paper/
+│   │   ├── Comprehensive Genomic and Transcriptomic Analysis.pdf
+│   │   ├── GISTIC2.0.pdf
+│   │   └── Pan-Cancer analysis of whole genomes.pdf
+│   ├── Project Proposal.pdf
+│   └── Project Poster.pdf
+├── Part 1 - Somatic Mutation Landscape/
+│   ├── 1.2 Recurrent SNV Aberrations.Rmd
+│   ├── 1.3 Variant Classification and Mutation Type Breakdown.Rmd
+│   ├── 1.4 Tumor Mutational Burden.Rmd
+│   ├── 1.5 Mutational Signatures.Rmd
+│   ├── 1.6 Co-occurence and Mututal Exclusivity.Rmd
+│   ├── 1.7 Pathway-Level Mutation Aggregation.Rmd
+│   ├── 1.8 Clinical Correlations with Mutation Status.Rmd
+│   ├── COSMIC_v3.3.1_SBS_GRCh38.txt
+│   └── SNV (MAF_Data) Oncoprint.Rmd
+├── Part 2 - Copy Number Alterations/
+│   └── 2.0 sCNA Analysis.Rmd
+├── Part 3 - Expression Clustering/
+│   ├── 3.1 Clustering Methods.Rmd
+│   ├── 3.2 Visualizing Clusters.Rmd
+│   └── 3.3 Characterising the Clusters.Rmd
+├── Part 4 - Genotype Phenotype Links/
+│   ├── 4.5 Defining Multi-Layer Alteration Status.Rmd
+│   ├── 4.6 Genome-Wide Differential Expression Between Alteration Groups.Rmd
+│   └── 4.7 Comparing Perturbation Signatures Across Drivers.Rmd
+├── Part 5 - Outcome Prediction/
+│   ├── 5.1 KRAS Variant Level Analysis.Rmd
+│   ├── 5.2 WGCNA Co-Expression Network Analysis.Rmd
+│   ├── 5.3 Supervised Integration, Predicting Mutation Status from Expression.Rmd
+│   ├── 5.4 Non-negative Matrix Factorisation (NMF) for Expression Programs.Rmd
+│   └── 5.5 Translational Drug Discovery Pipeline.Rmd
+├── .gitignore
 └── README.md
 ```
 
 
 
 ## Results
+
+The repository also contains the original [project Proposal](Documents/Project%20Proposal.pdf) outlining the study objectives and analysis plan, as well as the final [project Poster](Documents/Project%20Poster.pdf) summarizing the main findings.
 
 
 
@@ -241,46 +245,3 @@ main
 
 
 ## Use of AI
-
-
-
-## Gist
-In order to exchange small code fragments we use Gist
-https://gist.github.com/Trisco05/fc2155aa1a21b6ab1b5b51e082998258.js
-
-## 📝 Syntax for Data commits (summaries)
-In order to obtain a clear history we use the following standardised format:
-**Type(scope/sub-scope): Description (english imperative)**
-
-* **feature(data-analysis):** For modified code.
-* **feature(data-analysis/snv):** For modified sub-fields or tests.
-* **feature(data-analysis/snv/k-means):** For modified sub-fields or tests.
-* **docs(proposal):** For everything related to the text/PDF.
-
-## 🛠 Source Code Correction
-* **fix(scope): Short description of the fixed error**
-
-## 🌿 Our Structure
-- Please use the respective branches (feature/...)!
-- The `main` branch is only used for final versions.
-
-## 📋 Task Management & Workflow
-We use **GitHub Issues** to organize our collaboration. We operate based on defined roles where tasks are dynamically allocated and tracked.
-
-*   **Role-Based Responsibility:** Tasks are created as Issues and assigned to the person responsible for the certain area
-*   **Tracking:** Each team member is responsible for checking off their individuel tasks up on conpletion.
-
-
-## 🗺 Project Roadmap & Branch Logic
-```mermaid
-graph TD
-    Main[main branch] --- Docs[docs/literature-and-proposal]
-    Main --- Data[feature/statistical-analysis]
-    Main --- Oncoprint[feature/oncoprint]
-    Data --- Fix[fix/bug-identifier]
-    Main --- Cleaning[feature/data-cleaning]
-    Data --- 1[feature/Pathway 1]
-    Data --- 2[feature/Pathway 2]
-    Data --- 3[feature/Pathway 3]
-    Data --- 4[feature/Pathway 4]
-    Data --- 5[feature/Pathway 5]
