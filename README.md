@@ -74,19 +74,19 @@ Clinical annotations stored in sample_metadata include patient information and c
 ## Project Structure
 To systematically analyze the TCGA-PAAD data, we divided the project into five complementary analytical parts. Each part addresses a specific biological level of the disease, ranging from individual mutations to patient-level patterns and predictive modeling.
 
-**Part 1: What does the somatic mutational landscape look like at the point mutation level?**  
+**[Part 1](Part%201%20-%20Somatic%20Mutation%20Landscape/): What does the somatic mutational landscape look like at the point mutation level?**  
 This part investigates the basic genetic alterations at the DNA sequence level. It focuses on identifying and characterizing somatic mutations, including their frequency, distribution, and co-occurrence patterns across patients. This provides a first overview of the mutational landscape of the tumors.
 
-**Part 2: What are the recurrent sCNAs and how do they relate to part 1?**  
+**[Part 2](Part%202%20-%20Copy%20Number%20Alterations/): What are the recurrent sCNAs and how do they relate to part 1?**  
 This section focuses on sCNAs. It examines which genomic regions are recurrently amplified or deleted and distinguishes between focal and broader chromosomal events. Additionally, it explores whether specific genes are both mutated and deleted, suggesting a possible “two-hit” mechanism.
 
-**Part 3: Can patients be grouped based on gene expression profiles?**  
+**[Part 3](Part%203%20-%20Expression%20Clustering/): Can patients be grouped based on gene expression profiles?**  
 This part aims to identify patient subgroups based on similarities in gene expression. Highly variable genes are used to cluster patients, and the resulting groups are visualized in a low-dimensional space. The biological identity of each cluster is then investigated through differential expression and pathway enrichment analyses, while clinical annotations are used to assess whether the clusters are associated with distinct patient characteristics.
 
-**Part 4: Do genomic alterations affect gene expression?**  
+**[Part 4](Part%204%20-%20Genotype%20Phenotype%20Links/): Do genomic alterations affect gene expression?**  
 Here, the link between DNA-level alterations and RNA expression is analyzed. The goal is to determine whether mutations or copy number changes lead to altered gene expression within the same gene (cis-effects) or across many genes (trans-effects), indicating broader transcriptional changes.
 
-**Part 5: Can we use those relations to predict patients’ outcomes?**  
+**[Part 5](Part%205%20-%20Outcome%20Prediction/): Can we use those relations to predict patients’ outcomes?**  
 The final part explores deeper relationships that are not visible through simple comparisons. It investigates whether specific mutation types are associated with distinct expression patterns and whether machine learning approaches can predict mutation status from transcriptomic data.
 
 
