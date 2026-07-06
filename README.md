@@ -251,9 +251,17 @@ The repository also contains the original [project proposal](Documents/Project%2
 Artificial Intelligence (AI) was used selectively in this project as a technical and research assistant to support the computational and literature review phases. 
 
  
-**R Coding & Troubleshooting**: AI assisted in debugging syntax errors, interpreting complex error messages, and providing guidance on structuring algorithmic logic during the mutation data analysis. 
+**R Coding & Problem Solving**
 
-**Literature Search**: AI was utilized to identify relevant search terms and locate primary academic research papers regarding pancreatic cancer mutations. 
+    Code Debugging: AI helped identify syntax errors in R and suggested ways to improve the efficiency of loops where needed. 
 
- 
-All core data analysis, biological conclusions, and final report writing were conducted independently.
+    Script Troubleshooting: Error messages were checked with AI to better understand issues encountered while cleaning the mutation dataset. 
+
+    Algorithmic Logic: AI provided guidance on structuring R functions for the genomic analysis. 
+
+
+**Literature & Validation**
+
+    Literature Search: Used to identify keywords and locate primary research papers regarding pancreatic cancer mutations to allow comparison to own findings. 
+
+    Terminology Support: AI helped clarify definitions and identify appropriate scientific terminology used in oncology research. 
