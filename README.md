@@ -10,9 +10,7 @@ This project was completed as part of the Data Analysis course in the 4th semest
 
 **Project group:** 5.5 - Somatic Mutations, PAAD
 
-**Supervisors:** Dr. Dr. Daniel Hübschmann, Anastasia Sedlmeier
-
-**Tutor:** Niklas Schmidt  
+**Supervisors:** Dr. Dr. Daniel Hübschmann, Anastasia Sedlmeier  
 
 **Members:** Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms  
 
@@ -125,7 +123,7 @@ library(survival)
 For further analysis in this part the following libraries and packages are used:
 
 **Part 2:**  
-For further analysis in this part the following libraries and packages are used:
+For further analysis in this part no new libraries or packages are introduced.
 
 **Part 3:**  
 For further analysis in this part the following libraries and packages are used:
@@ -233,15 +231,29 @@ The repository also contains the original [project proposal](Documents/Project%2
 5. Dattani, S., Samborska, V., Ritchie, H., and Roser, M. (2024). Share of population with cancer by type, World, 2023. `https://ourworldindata.org/cancer` (Accessed: 23.06.2026)
 6. Hariharan, D., Saied, A., and Kocher, H.M. (2008). Analysis of mortality rates for pancreatic cancer across the world. HPB 10, 58-62.
 7. Horak, P., Heining, C., Kreutzfeldt, S., Hutter, B., Mock, A., Hüllein, J., Fröhlich, M., Uhrig, S., Jahn, A., Rump, A., et al. (2021). Comprehensive Genomic and Transcriptomic Analysis for Guiding Therapeutic Decisions in Patients with Rare Cancers. Cancer Discovery 11, 2780-2795.
-8. Liberzon, A., Birger, C., Thorvaldsdóttir, H., Ghandi, M., Mesirov, Jill P., and Tamayo, P. (2015). The Molecular Signatures Database Hallmark Gene Set Collection. Cell Systems 1, 417-425.
-9. Mermel, C.H., Schumacher, S.E., Hill, B., Meyerson, M.L., Beroukhim, R., and Getz, G. (2011). GISTIC2.0 facilitates sensitive and confident localization of the targets of focal somatic copy-number alteration in human cancers. Genome Biology 12, R41.
-10. Moffitt, R.A., Marayati, R., Flate, E.L., Volmar, K.E., Loeza, S.G.H., Hoadley, K.A., Rashid, N.U., Williams, L.A., Eaton, S.C., Chung, A.H., et al. (2015). Virtual microdissection identifies distinct tumor- and stroma-specific subtypes of pancreatic ductal adenocarcinoma. Nature Genetics 47, 1168-1178.
-11. Peran, I., Madhavan, S., Byers, S.W., and McCoy, M.D. (2018). Curation of the Pancreatic Ductal Adenocarcinoma Subset of the Cancer Genome Atlas Is Essential for Accurate Conclusions about Survival-Related Molecular Mechanisms. Clinical Cancer Research 24, 3813-3819.
-12. Tanaka, M., Shinozaki-Ushiku, A., Kunita, A., Yasunaga, Y., Akamatsu, N., Hasegawa, K., and Ushiku, T. (2022). High-grade transformation of pancreatic neuroendocrine tumor associated with TP53 mutations: A diagnostic pitfall mimicking neuroendocrine carcinoma. Pathology International 72, 411-418.
-13. Ye, Z., Zhou, Y., Hu, Y., Li, Q., Xu, Z., Lou, X., Zhang, W., Zhu, D., Xie, C., Zhou, Q., et al. (2024). Single-cell sequencing reveals the heterogeneity of pancreatic neuroendocrine tumors under genomic instability and histological grading. iScience 27.
-14. Zhou, K., Liu, Y., Tang, C., and Zhu, H. (2025). Pancreatic Cancer: Pathogenesis and Clinical Studies. MedComm 6, e70162.
+8. Huang Lab (UMN). (2021). Pre-processed CTRP v2 Training Matrices for oncoPredict Pipelines. Open Science Framework (OSF). https://osf.io/download/36qg7/
+9. Liberzon, A., Birger, C., Thorvaldsdóttir, H., Ghandi, M., Mesirov, Jill P., and Tamayo, P. (2015). The Molecular Signatures Database Hallmark Gene Set Collection. Cell Systems 1, 417-425.
+10. Maeser, M., Gruener, R.F., and Huang, R.S. (2021). oncoPredict: an R package for predicting in vivo or cancer patient drug response and biomarkers from cell line screening data. Briefings in Bioinformatics 22, bbab260. 
+11. Mermel, C.H., Schumacher, S.E., Hill, B., Meyerson, M.L., Beroukhim, R., and Getz, G. (2011). GISTIC2.0 facilitates sensitive and confident localization of the targets of focal somatic copy-number alteration in human cancers. Genome Biology 12, R41.
+12. Moffitt, R.A., Marayati, R., Flate, E.L., Volmar, K.E., Loeza, S.G.H., Hoadley, K.A., Rashid, N.U., Williams, L.A., Eaton, S.C., Chung, A.H., et al. (2015). Virtual microdissection identifies distinct tumor- and stroma-specific subtypes of pancreatic ductal adenocarcinoma. Nature Genetics 47, 1168-1178.
+13. Peran, I., Madhavan, S., Byers, S.W., and McCoy, M.D. (2018). Curation of the Pancreatic Ductal Adenocarcinoma Subset of the Cancer Genome Atlas Is Essential for Accurate Conclusions about Survival-Related Molecular Mechanisms. Clinical Cancer Research 24, 3813-3819.
+14. Seashore-Ludlow, B., Rees, M.G., Cheah, J.H., Heidorn, M., Wong, J.A., Nguyen, M., ... and Schreiber, S.L. (2015). Harnessing connectivity in a large-scale small-molecule sensitivity dataset. Cancer Discovery 5, 1210-1223.
+15. Tanaka, M., Shinozaki-Ushiku, A., Kunita, A., Yasunaga, Y., Akamatsu, N., Hasegawa, K., and Ushiku, T. (2022). High-grade transformation of pancreatic neuroendocrine tumor associated with TP53 mutations: A diagnostic pitfall mimicking neuroendocrine carcinoma. Pathology International 72, 411-418.
+16. Ye, Z., Zhou, Y., Hu, Y., Li, Q., Xu, Z., Lou, X., Zhang, W., Zhu, D., Xie, C., Zhou, Q., et al. (2024). Single-cell sequencing reveals the heterogeneity of pancreatic neuroendocrine tumors under genomic instability and histological grading. iScience 27.
+17. Zhou, K., Liu, Y., Tang, C., and Zhu, H. (2025). Pancreatic Cancer: Pathogenesis and Clinical Studies. MedComm 6, e70162.
 
 
 
 
 ## Use of AI
+ 
+
+Artificial Intelligence (AI) was used selectively in this project as a technical and research assistant to support the computational and literature review phases. 
+
+ 
+**R Coding & Troubleshooting**: AI assisted in debugging syntax errors, interpreting complex error messages, and providing guidance on structuring algorithmic logic during the mutation data analysis. 
+
+**Literature Search**: AI was utilized to identify relevant search terms and locate primary academic research papers regarding pancreatic cancer mutations. 
+
+ 
+All core data analysis, biological conclusions, and final report writing were conducted independently.
