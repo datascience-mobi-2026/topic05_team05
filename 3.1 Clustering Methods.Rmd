@@ -17,7 +17,7 @@ knitr::opts_chunk$set(
 
 ## 1. Log2-Transformation
 
-Raw TPM values follow a strongly right-skewed distribution, meaning that highly expressed genes would dominate distance calculations and thereby distorting clustering results. Log2-transformation compresses this scale, making gene expression values more comparable across genes and approximating a normal distribution. Since log2(0) equals negative infinity, we also have to use log2(TPM + 1).
+Raw TPM values follow a strongly right-skewed distribution, meaning that highly expressed genes would dominate distance calculations and thereby misrepresent clustering results. Log2-transformation compresses this scale, making gene expression values more comparable across genes and approximating a normal distribution. Since log2(0) is undefined, we also have to use log2(TPM + 1).
 
 ```{r, distribution_comparison}
 # 1. Log2-transformation
@@ -52,7 +52,7 @@ hist(sample_log2,
 
 ## 2. Highly Variable Genes (HVGs)
 
-Most genes have near-zero variance across patients and therefore only contribute little information and noise to clustering. This is why we first select informative genes, specifically highly variable genes (HVGs).
+Most genes have near-zero variance across patients and therefore only contribute little information and noise to clustering. This is why we first select informative genes called highly variable genes (HVGs).
 
 ```{r selecting_HVGs}
 # 1. Calculating the variance per gene (row)
@@ -76,7 +76,7 @@ dim(log2_tpm_2000)
 
 ## 3. Z-score scaling
 
-To put all genes on the same scale, we apply Z-score scaling to each gene. Without scaling, genes with high absolute expression values would dominate distance calculations during clustering. Z-score scaling transforms each gene to have a mean of 0 and a standard deviation of 1, ensuring that all genes contribute equally to the clustering.
+To put all genes on the same scale, we apply Z-score scaling to each gene. Without scaling genes with high absolute expression values would dominate distance calculations during clustering. Z-score scaling transforms each gene to have a mean of 0 and a standard deviation of 1, ensuring that all genes contribute equally to the clustering.
 
 ```{r Z_score_scaling}
 # 1. Defining the Z-score function (subtract the mean and divide by the standard deviation)
@@ -90,7 +90,7 @@ log2_tpm_1000_scaled <- t(apply(log2_tpm_1000, 1, zscore))
 log2_tpm_2000_scaled <- t(apply(log2_tpm_2000, 1, zscore))
 # Since apply() automatically transposes the matrix, we have to use t() to transpose it back again (we want dimension: genes x patients)
 
-# 3. Checking the Z-score scaling (expectation: mean = 0, sd = 1)
+# 3. Checking the Z-score scaling (mean = 0, sd = 1)
 mean(log2_tpm_500_scaled[1, ])
 mean(log2_tpm_1000_scaled[1, ])
 mean(log2_tpm_2000_scaled[1, ])
@@ -101,30 +101,24 @@ sd(log2_tpm_2000_scaled[1, ])
 
 ## 4. Computing pairwise correlations
 
-To test whether established PAAD subtype classifications are reflected in the gene expression data, we compute patient–patient Pearson correlation matrices based on the scaled expression matrices and visualize them as heatmaps. In these heatmaps, both rows and columns represent patients and are annotated with subtype assignments from the classification systems by Collisson et al. (2011), Moffitt et al. (2015), and Bailey et al. (2016) since these subtype labels are provided as part of the sample_metadata object. Red regions indicate patients with highly similar expression profiles, whereas blue regions indicate lower similarity. The pheatmap() function additionally performs hierarchical clustering to reorder patients according to their expression similarity. Potential subtype-specific patient groups therefore may emerge as distinct correlation blocks. We repeat this analysis using 500, 1000 and 2000 HVGs to evaluate whether the clustering patterns become more pronounced as additional genes are included and to determine which classification is most consistent with the observed similarities between patients.
+To test whether established PAAD subtype classifications are reflected in the gene expression data, we compute patient–patient Pearson correlation matrices based on the scaled expression matrices and visualize them as heatmaps. In these heatmaps, both rows and columns represent patients and are annotated with subtype assignments from the classification systems by Moffitt et al. (2015) and Bailey et al. (2016) since these subtype labels are provided as part of the sample_metadata object. Orange regions indicate patients with highly similar expression profiles, whereas blue regions indicate lower similarity. The pheatmap() function additionally performs hierarchical clustering to reorder patients according to their expression similarity. We repeat this analysis using 500, 1000 and 2000 HVGs to evaluate whether the clustering patterns become more visible as additional genes are included and to determine which classification is most consistent with the observed similarities between patients.
 
-Since several subtype classification systems are considered throughout this analysis, the following section provides a brief overview of the subtype definitions proposed by Collisson, Moffitt, and Bailey and their biological characteristics.
-
-**Collisson et al. (2011) - 3 subtypes**
--	Classical: high expression of adhesion-associated and epithelial genes; better prognosis
--	Quasi-mesenchymal (QM): mesenchymal-like gene expression; worse prognosis, associated with high-grade tumors
--	Exocrine-like: high expression of genes normally associated with pancreatic exocrine function (digestive enzymes); often considered to reflect contamination with normal exocrine tissue
+The following section is a brief overview of the subtype definitions proposed by Moffitt et al. and Bailey et al. and their biological characteristics:
 
 **Moffitt et al. (2011) - 2 subtypes**
--	Classical: well-differentiated, epithelial gene expression profile (e.g. GATA6, PDX1); associated with better prognosis
+-	Classical: well-differentiated, epithelial gene expression profile; associated with better prognosis
 -	Basal-like: squamous-like gene expression profile; associated with worse prognosis and resistance to chemotherapy
 
 **Bailey et al. (2016) - 4 subtypes**
-- Squamous: similar to Basal-like (Moffitt); enriched for hypoxia; worst prognosis
+- Squamous: similar to Basal-like (Moffitt); worst prognosis
 -	Immunogenic: enriched for immune cell infiltration and immune signaling pathways
--	Pancreatic progenitor: expression of genes involved in early pancreatic development
+-	Progenitor: expression of genes involved in early pancreatic development
 -	ADEX (Aberrantly Differentiated Endocrine Exocrine): high expression of both exocrine and endocrine differentiation genes
 
 ```{r pairwise_correlations}
 # 1. Creating a function that generates a heatmap for a given matrix and annotation
 # scaled_matrix = z-score scaled expression matrix
 # annotation = subtype label for each patient
-# title = title of the heatmap
 
 plot_correlation_heatmap <- function(scaled_matrix, title) {
   similarities <- cor(scaled_matrix, method = "pearson") # Pearson patient-patient correlation matrix
@@ -132,19 +126,17 @@ plot_correlation_heatmap <- function(scaled_matrix, title) {
   
   annotation <- data.frame(
     Moffitt_Subtype = as.factor(moffitt_named),
-    Collisson_Subtype = as.factor(collisson_named),
     Bailey_Subtype = as.factor(bailey_named)
     ) # color is assigned to each subtype of each author
   
   annotation_colors <- list(
-    Moffitt_Subtype = c("Basal" = "#042C53", "Classical" = "#85B7EB"),
-    Collisson_Subtype = c("Classical" = "#D85A30", "Exocrine" = "#F0997B", "QM" = "#F7DED6"),
-    Bailey_Subtype = c("Squamous" = "#0C447C", "Immunogenic" = "#185FA5", "Progenitor" = "#378ADD", "ADEX" = "#D7EAFD")
+    Moffitt_Subtype = c("Basal" = "#D85A30", "Classical" = "#F7DED6"),
+    Bailey_Subtype = c("Squamous" = "#042C53", "Immunogenic" = "#185FA5", "Progenitor" = "#85B7EB", "ADEX" = "#D7EAFD")
   ) # defines the assigned subtype colors
   
   rownames(annotation) <- colnames(similarities) # match patient IDs (which subtype label belongs to which patient)
   
-  col_fun <- colorRampPalette(c("#0C447C", "#FFFFFF", "#D85A30"))(100)
+  col_fun <- colorRampPalette(c("#0C447C", "#FFFFFF", "#D85A30"))(100) # colors for the expression scale bar
   
   pheatmap(similarities,
            show_rownames = FALSE, # hides patient IDs
@@ -153,12 +145,12 @@ plot_correlation_heatmap <- function(scaled_matrix, title) {
            annotation_row = annotation,
            annotation_colors = annotation_colors,
            color = col_fun,
-           na_col = "#F2F2F0",
+           na_col = "#BFBFBF",
            main = title)
 }
 
 # 2. Preparing the subtype annotations
-moffitt <- sample_metadata@listData$`paper_mRNA Moffitt clusters (All 150 Samples) 1basal  2classical` # extracts subtype labels from the sample_metadata df object
+moffitt <- sample_metadata@listData$`paper_mRNA Moffitt clusters (All 150 Samples) 1basal  2classical` # extracts subtype labels from the sample_metadata
 moffitt_named <- sapply(moffitt, function(x) {
   if (is.na(x)) return(NA)
   if (x == 1) return("Basal")
@@ -166,14 +158,6 @@ moffitt_named <- sapply(moffitt, function(x) {
   else return(NA)
 }) # returns the acutal names of the subtypes rather than the corresponding numbers
 
-collisson <- sample_metadata@listData$`paper_mRNA Collisson clusters (All 150 Samples) 1classical 2exocrine 3QM`
-collisson_named <- sapply(collisson, function(x) {
-  if (is.na(x)) return(NA)
-  if (x == 1) return("Classical")
-  else if (x == 2) return("Exocrine")
-  else if (x == 3) return("QM")
-  else return(NA)
-})
 
 bailey <- sample_metadata@listData$`paper_mRNA Bailey Clusters (All 150 Samples) 1squamous 2immunogenic 3progenitor 4ADEX`
 bailey_named <- sapply(bailey, function(x) {
@@ -198,16 +182,16 @@ plot_correlation_heatmap(log2_tpm_2000_scaled, "2000 most variable genes")
 
 ## 5. Applying k-means clustering
 
-To assign patients to clusters, we now apply k-means clustering to the gene expression data in order to group patients based on similarity regarding their transcriptomic data.
+To assign patients to clusters, we now apply k-means clustering to the gene expression data in order to group patients based on similarity regarding their gene expression data.
 
 ```{r kmeans_clustering}
 # 1. Clustering for different HVGs
-set.seed(42) # for reproducibility
+set.seed(42) # again for reproducibility
 
 # 500 HVGs
 kmeans_500 <- lapply(2:4, function(k) {
   kmeans(t(log2_tpm_500_scaled), centers = k, nstart = 25)
-})
+}) # performs k-means clustering for different numbers of clusters (k) over 25 random starts
 names(kmeans_500) <- c("k2", "k3", "k4")
 
 # 1000 HVGs
@@ -228,7 +212,7 @@ lapply(kmeans_1000, function(x) {table(x$cluster)})
 lapply(kmeans_2000, function(x) {table(x$cluster)})
 ```
 
-Clustering quality can be assessed using the within-cluster sum of squares (WSS), which measures the squared distances between data points and their cluster centers. Lower WSS values indicate more compact and better-defined clusters. However, WSS automatically decreases as the number of clusters increases. To identify the optimal number of clusters, the elbow method is commonly used. WSS values are plotted against different k values, and the optimal k is chosen at the point where the decrease in WSS begins to level off (elbow), indicating that additional clusters provide only minor improvements.
+Clustering quality can be assessed using the within-cluster sum of squares (WSS), which measures the squared distances between data points and their cluster centers. Lower WSS values indicate better-defined clusters. However, WSS automatically decreases as the number of clusters increases. To identify the optimal number of clusters, the elbow method is commonly used. WSS values are plotted against different k values, and the optimal k is chosen at the point where the decrease in WSS begins to level off (elbow), indicating that additional clusters provide only minor improvements.
 
 ```{r elbow_method}
 # 1. Optimal number of clusters - elbow method
@@ -238,7 +222,7 @@ wss_500 <- sapply(1:10, function(k) {
 })
 
 plot(1:10, wss_500,
-     type = "b",        
+     type = "b", # points are connected by lines       
      pch = 19,          
      xlab = "Number of clusters k",
      ylab = "Total within-cluster sum of squares",
@@ -273,8 +257,7 @@ Another common approach for determining the optimal number of clusters is the si
 
 ```{r silhouette_method}
 # 1. Optimal number of clusters - silhouette method
-# To run the method, we need to compute the pairwise distances between all patients in the data matrix
-# We use the Pearson distance since it captures similarity in expression patterns rather than absolute differences in expression values (euclidean distance): Pearson distance = 1 - correlation
+# To run the method, we need to compute the pairwise distances between all patients in the data matrix. We use the Pearson distance since it captures similarity in expression patterns rather than absolute differences in expression values (euclidean distance): Pearson distance = 1 - correlation
 D_500  <- as.dist(1 - cor(log2_tpm_500_scaled, method = "pearson"))
 D_1000 <- as.dist(1 - cor(log2_tpm_1000_scaled, method = "pearson"))
 D_2000 <- as.dist(1 - cor(log2_tpm_2000_scaled, method = "pearson"))
@@ -301,21 +284,21 @@ plot(2:10, sil_500,
      type = "b",
      pch = 19,
      xlab = "Number of clusters k",
-     ylab = "Average silhouette width",
+     ylab = "Average silhouette score",
      main = "Silhouette - 500 HVGs")
 
 plot(2:10, sil_1000,
      type = "b",
      pch = 19,
      xlab = "Number of clusters k",
-     ylab = "Average silhouette width",
+     ylab = "Average silhouette score",
      main = "Silhouette - 1000 HVGs")
 
 plot(2:10, sil_2000,
      type = "b",
      pch = 19,
      xlab = "Number of clusters k",
-     ylab = "Average silhouette width",
+     ylab = "Average silhouette score",
      main = "Silhouette - 2000 HVGs")
 ```
 
@@ -341,7 +324,7 @@ table(kmeans_500$k3$cluster,  hc_500_k3)
 table(kmeans_1000$k3$cluster, hc_1000_k3)
 table(kmeans_2000$k3$cluster, hc_2000_k3)
 # rows = k-means clusters, colums = hc clusters, values = number of patients that are assigned to that combination
-# Cluster numbers are assigned randomly which means that the diagonal does not need to match; this is why we also calculate the percentage agreement between the two methods for better comparison
+# Cluster numbers are assigned randomly which means that the diagonal does not need to match, which is why we also calculate the percentage agreement between the two methods for better comparison
 
 # 4. Percentage agreement between k-means and hierarchical clustering
 agreement <- function(km_clusters, hc_clusters) {
@@ -355,4 +338,4 @@ agreement(kmeans_1000$k3$cluster, hc_1000_k3)
 agreement(kmeans_2000$k3$cluster, hc_2000_k3)
 ```
 
-K-means and hierarchical clustering show increasing agreement with more HVGs, reaching 82.5% agreement at 2000 HVGs. The remaining 17.5% of patients that are assigned differently likely represent transitional cases with mixed expression profiles between clusters. The consistent improvement with more HVGs confirms that 2000 HVGs capture the biological signal most effectively, and that the identified subtype structure is robust across two independent clustering methods.
+K-means and hierarchical clustering show increasing agreement with more HVGs, reaching 82.5% agreement at 2000 HVGs. The remaining 17.5% of patients that are assigned differently likely represent cases with mixed expression profiles between clusters. The consistent improvement with more HVGs confirms that 2000 HVGs capture the biological signal most effectively and that the identified subtype structure is mostly robust across two independent clustering methods.

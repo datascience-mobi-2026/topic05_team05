@@ -29,11 +29,10 @@ eigenvalues <- eigen(cov_matrix)$values # quantifies how much variance each PC e
 eigenvectors <- eigen(cov_matrix)$vectors # defines the directions of the PCs in gene space (matrix, dim = 2000 x 2000, each column is an eigenvector)
 
 # 3. Calculate explained variance
-explained_variance <- eigenvalues / sum(eigenvalues) # how much of the total variance is explained by each PC (by default in decreasing order)
+explained_variance <- eigenvalues / sum(eigenvalues) # how much of the total variance is explained by each PC (in decreasing order)
 explained_variance[1:10] # variance explained by the first 10 PCs
 
-number_pc <- which(cumsum(explained_variance) >= 0.8)[1] # number of PCs such that cumulative variance is above a treshold of 80% (how many PCs are needed to explain 80% of total variance)
-number_pc
+which(cumsum(explained_variance) >= 0.8)[1] # number of PCs such that cumulative variance is above a treshold of 80% (how many PCs are needed to explain 80% of total variance)
 
 cumsum(explained_variance)[2] # how much of the total variance is explained by PC1 and PC2
 
@@ -47,9 +46,9 @@ PC3 <- principal_components[,3]
 pca_reference <- prcomp(t(log2_tpm_2000_scaled), scale. = FALSE)
 
 plot(pca_reference$x[, 1], PC1,
-     main = "Manual PCA vs prcomp() - verification",
+     main = "Manual PCA vs prcomp() verification",
      xlab = "prcomp PC1",
-     ylab = "Manual PC1") # PC1 scores should be identical (should give a straight line in the plot)
+     ylab = "Manual PC1") # PC1 scores should be identical (should give a straight diagonal line in the plot)
 ```
 
 PC1 and PC2 together explain 34.5% of the total variance, and 38 PCs are needed to explain 80% of the total variance. This indicates that the expression data is high-dimensional and that no single axis captures the majority of the biological signal. We therefore visualize the three PCs to explore the cluster structure.
@@ -78,7 +77,7 @@ ggplot(df_pca, aes(PC1, PC2, color = Cluster)) +
   scale_color_manual(values = cluster_colors) +
   theme_minimal() +
   labs(
-  title = "PCA of standardized expression datan (2000 HVGs)",
+  title = "PCA of standardized expression data (2000 HVGs)",
   x = paste0("PC1 (", round(explained_variance[1] * 100, 1), "% explained variance)"),
   y = paste0("PC2 (", round(explained_variance[2] * 100, 1), "% explained variance)"),
   color = "K-Means Cluster"
@@ -90,39 +89,39 @@ ggplot(df_pca, aes(PC1, PC3, color = Cluster)) +
   scale_color_manual(values = cluster_colors) +
   theme_minimal() +
   labs(
-  title = "PCA of standardized expression datan (2000 HVGs)",
+  title = "PCA of standardized expression data (2000 HVGs)",
   x = paste0("PC1 (", round(explained_variance[1] * 100, 1), "% explained variance)"),
   y = paste0("PC3 (", round(explained_variance[3] * 100, 1), "% explained variance)"),
   color = "K-Means Cluster"
   )
 ```
 
-Cluster 2 separates clearly along PC1, while clusters 1 and 3 overlap strongly, suggesting that their differences lie in higher dimensional space. PC3 does not improve separation between cluster 1 and 3.
+Cluster 2 separates clearly along PC1, while clusters 1 and 3 overlap strongly. PC3 does not improve separation between cluster 1 and 3.
 
 ### 1.2 PCA - subtype visualization
 
-We now compare the k-means clusters to the known molecular subtype classifications from Collisson et al. (2011) and Moffitt et al. (2015) to evaluate whether our clusters align with etablished PAAD subtypes.
+We now compare the k-means clusters to the known molecular subtype classifications from and Moffitt et al. (2015) and Bailey et al. (2016) to evaluate whether our clusters align with etablished PAAD subtypes.
 
 ```{r PCA_subtype_visualization}
 # 1. Add subtype annotations to PCA data frame
 df_pca$Moffitt   <- ifelse(is.na(moffitt_named), "Unknown", moffitt_named)
-df_pca$Collisson <- ifelse(is.na(collisson_named),   "Unknown", collisson_named)
+df_pca$Bailey <- ifelse(is.na(bailey_named),   "Unknown", bailey_named)
 # ifelse() replaces NA with the string "Unknown" because otherwise NA patients would be dropped from the plot (making the clusters smaller)
 
-# 2. PCA colored by k-Means cluster, shape = Collisson subtype (comparison whether k=3 matches the 3 subtypes of Collisson)
-ggplot(df_pca, aes(PC1, PC2, color = Cluster, shape = Collisson)) +
+# 2. PCA colored by k-Means cluster, shape = Bailey subtype
+ggplot(df_pca, aes(PC1, PC2, color = Cluster, shape = Bailey)) +
   geom_point(size = 3, alpha = 0.8) +
   scale_color_manual(values = cluster_colors) +
   theme_minimal() +
   labs(
-    title = "PCA: K-Means clusters vs Collisson subtypes",
+    title = "PCA: K-Means clusters vs Bailey subtypes",
     x = paste0("PC1 (", round(explained_variance[1] * 100, 1), "% variance explained)"),
     y = paste0("PC2 (", round(explained_variance[2] * 100, 1), "% variance explained)"),
     color = "K-Means Cluster",
-    shape = "Collisson Subtype"
+    shape = "Bailey Subtype"
   )
 
-# 3. PCA colored by k-means cluster, shape = Moffitt subtype (check whether cluster 1 and 3 form one of Moffitt's two subtypes)
+# 3. PCA colored by k-means cluster, shape = Moffitt subtype
 ggplot(df_pca, aes(PC1, PC2, color = Cluster, shape = Moffitt)) +
   geom_point(size = 3, alpha = 0.8) +
   scale_color_manual(values = cluster_colors) +
@@ -136,7 +135,7 @@ ggplot(df_pca, aes(PC1, PC2, color = Cluster, shape = Moffitt)) +
   )
 ```
 
-The PCA plots reveal that Cluster 2 is clearly separated from clusters 1 and 3 along PC1, while clusters 1 and 3 overlap strongly in all visualized PC combinations. This overlap is likely due to PCA's linear nature. 34.5% of total variance is captured in the first two PCs. Biologically relevant differences between Clusters 1 and 3 therefore may be hidden in higher dimensions. Neither the Moffitt nor Collisson subtype classifications fully explain the observed cluster structure, suggesting that the k-means clustering captures a different biological signal. To better resolve the cluster separation, we next apply UMAP, a non-linear dimensionality reduction method that preserves more of the global data structure.
+The PCA plots reveal that Cluster 2 is clearly separated from clusters 1 and 3 along PC1, while clusters 1 and 3 overlap strongly in all visualized PC combinations. This overlap is likely due to PCA's linear nature. 34.5% of total variance is captured in the first two PCs. Biologically relevant differences between Clusters 1 and 3 therefore may be hidden in higher dimensions. Neither the Moffitt nor Bailey subtype classifications fully explain the observed cluster structure, suggesting that the k-means clustering captures a different biological signal. To better resolve the cluster separation, we next apply UMAP, a non-linear dimensionality reduction method that preserves more of the global data structure.
 
 ## 2. Uniform Manifold Approximation and Projection (UMAP)
 
@@ -144,7 +143,7 @@ We now apply UMAP to the scaled expression matrix to assess whether the cluster 
 
 ```{r umap}
 # 1. Set seed for reproducibility
-set.seed(42) # otherwise the layout would be differnt each time since umap() uses random initialization
+set.seed(42) # otherwise the layout would be differnt each time since umap() also uses random initialization
 
 # 2. Using the umap() function on the scaled expression matrix (2000 HVGs)
 umap_result <- umap(t(log2_tpm_2000_scaled)) # umap() needs dimension patients x genes so we apply t()
@@ -155,7 +154,7 @@ df_umap <- data.frame(
   UMAP2   = umap_result$layout[, 2],
   Cluster  = factor(kmeans_2000$k3$cluster),
   Moffitt  = ifelse(is.na(moffitt_named),   "Unknown", moffitt_named),
-  Collisson = ifelse(is.na(collisson_named), "Unknown", collisson_named)
+  Bailey = ifelse(is.na(bailey_named), "Unknown", bailey_named)
 )
 
 # 4. UMAP colored by k-Means cluster
@@ -170,17 +169,17 @@ ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster)) +
     color = "K-Means Cluster"
   )
 
-# 5. UMAP colored by k-Means cluster, shape = Collisson subtype
-ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster, shape = Collisson)) +
+# 5. UMAP colored by k-Means cluster, shape = Bailey subtype
+ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster, shape = Bailey)) +
   geom_point(size = 3, alpha = 0.8) +
   scale_color_manual(values = cluster_colors) +
   theme_minimal() +
   labs(
-    title = "UMAP: K-Means clusters vs Collisson subtypes",
+    title = "UMAP: K-Means clusters vs Bailey subtypes",
     x = "UMAP1",
     y = "UMAP2",
     color = "K-Means Cluster",
-    shape = "Collisson Subtype"
+    shape = "Bailey Subtype"
   )
 
 # 6. UMAP colored by k-Means cluster, shape = Moffitt subtype
@@ -197,11 +196,11 @@ ggplot(df_umap, aes(UMAP1, UMAP2, color = Cluster, shape = Moffitt)) +
   )
 ```
 
-UMAP reveals a clearer separation between the three clusters compared to PCA. Cluster 2 appears as a tight, isolated group. Cluster 3 is enriched for classical patients in both the Moffitt and Collisson classifications, while cluster 1 shows a more mixed subtype composition. The improved separation compared to PCA confirms that the cluster structure is non-linear and not fully captured by the first two PCs.
+UMAP reveals a clearer separation between the three clusters compared to PCA. Cluster 2 appears as a tight, isolated group. Cluster 3 is enriched for classical/progenitor patients in the Moffitt and Bailey classifications, while cluster 1 shows a more mixed subtype composition. The improved separation compared to PCA confirms that the cluster structure is non-linear and not fully captured by the first two PCs.
 
 ## 3. Heatmap
 
-While UMAP and PCA provide a global overview of patient clustering in reduced dimensions, they do not reveal which genes drive the separation between clusters. We therefore visualize the expression matrix directly as a heatmap, with patients as columns and the 2000 most variable genes as rows, colored by z-scored expression. Columns are annotated with k-means cluster assignments, known molecular subtype classifications, mutation status of key PAAD driver genes (KRAS, TP53, SMAD4, CDKN2A), and clinical variables (tumor stage, grade, age) to test whether the clusters based on the expression matrix reflect distinct genomic and/or clinical features.
+While UMAP and PCA provide a global overview of patient clustering in reduced dimensions, they do not reveal which genes drive the separation between clusters. We therefore visualize the expression matrix directly as a heatmap, with patients as columns and the 2000 HVGs as rows, colored by z-scored expression. Columns are annotated with k-means cluster assignments, known molecular subtype classifications, mutation status of key PAAD driver genes (KRAS, TP53, SMAD4, CDKN2A) and clinical variables (tumor stage, grade, age) to test whether the clusters based on the expression matrix reflect distinct genomic and/or clinical features.
 
 Before plotting the heatmap, we first prepare the column annotations. We start by extracting the mutation status of key PAAD driver genes (KRAS, TP53, SMAD4, CDKN2A) from the MAF data.
 
@@ -227,15 +226,15 @@ mutation_matrix <- sapply(driver_genes, function(gene) {
 rownames(mutation_matrix) <- colnames(log2_tpm_2000_scaled) # Assign patient IDs as row names to match the expression matrix
 
 # 5. Check results
-dim(mutation_matrix) # expectation: 183 patients x 4 genes
+dim(mutation_matrix) # 183 patients x 4 genes
 colSums(mutation_matrix)
 ```
 
-With the mutation status extracted, we now retrieve the relevant clinical variables from the sample metadata to complete the column annotations for the heatmap.
+With the mutation status extracted, we now need the relevant clinical variables from the sample metadata to complete the column annotations for the heatmap.
 
-- Stage: refers to the extent of tumor progression at diagnosis according to the AJCC staging system. It describes factors such as tumor size, lymph node involvement, and the presence of distant metastases. Higher stages generally indicate more advanced disease and poorer prognosis.
+- Stage: refers to the extent of tumor progression at diagnosis according to the AJCC staging system. It describes factors such as tumor size, lymph node involvement and the presence of distant metastases. Higher stages generally indicate more advanced disease and poorer prognosis
 
-- Grade: describes the degree of tumor differentiation based on histopathological examination. Low-grade tumors closely resemble normal tissue and tend to grow more slowly, whereas high-grade tumors are poorly differentiated, more aggressive, and often associated with worse clinical outcomes.
+- Grade: describes the degree of tumor differentiation based on histopathological examination. Low-grade tumors closely resemble normal tissue and tend to grow more slowly whereas high-grade tumors are poorly differentiated, more aggressive, and often associated with worse clinical outcomes
 
 ```{r clinical_annotations}
 clinical_annotation <- data.frame(
@@ -246,7 +245,7 @@ clinical_annotation <- data.frame(
 )
 ```
 
-Now we have to combine all of these annotations with the previous subtype annotations into one dataframe to plot the heatmap.
+Now we have to combine all of these annotations with the previous subtype annotations into one dataframe to plot the heatmaps.
 
 ```{r heatmap}
 # To ensure that all three heatmaps display patients and genes in the same order, the clustering is computed once (otherwise pheatmap() would result in a slightly different order)
@@ -255,7 +254,7 @@ patient_clustering <- hclust(as.dist(1 - cor(log2_tpm_2000_scaled)),
 gene_clustering    <- hclust(as.dist(1 - cor(t(log2_tpm_2000_scaled))), 
                               method = "complete")
 
-# Symmetric breaks centered at 0, so the diverging color scale (blue = down, orange = up) is balanced despite skewed value range
+# Symmetric breaks centered at 0 so the diverging color scale (blue = down, orange = up) is balanced despite skewed value range (otherwise the heatmap appears dull)
 limit <- max(abs(range(log2_tpm_2000_scaled, na.rm = TRUE)))
 
 breaks <- seq(-limit, limit, length.out = 101)
@@ -265,14 +264,14 @@ col_fun <- colorRampPalette(c("#0C447C", "#FFFFFF", "#D85A30"))(100)
 annotation_subtypes <- data.frame(
   Cluster   = factor(kmeans_2000$k3$cluster),
   Moffitt   = as.factor(moffitt_named),
-  Collisson = as.factor(collisson_named),
+  Bailey    = as.factor(bailey_named),
   row.names = colnames(log2_tpm_2000_scaled)
 )
 
 colors_subtypes <- list(
   Cluster   = cluster_colors,
-  Moffitt   = c("Basal" = "#042C53", "Classical" = "#85B7EB"),
-  Collisson = c("Classical" = "#D85A30", "Exocrine" = "#F0997B", "QM" = "#F7DED6")
+  Moffitt   = c("Basal" = "#D85A30", "Classical" = "#F7DED6"),
+  Bailey    = c("Squamous" = "#042C53", "Immunogenic" = "#185FA5", "Progenitor" = "#85B7EB", "ADEX" = "#D7EAFD")
 )
 
 pheatmap(log2_tpm_2000_scaled,
@@ -354,4 +353,4 @@ pheatmap(log2_tpm_2000_scaled,
          main = "Expression Heatmap - Clinical Variables")
 ```
 
-The expression heatmaps reveal that cluster 3 is enriched for Classical patients. Driver gene mutations and clinical variables show no strong cluster-specific enrichment, suggesting that the identified clusters primarily reflect transcriptional subtype differences rather than mutational or clinical features.
+The expression heatmaps reveal that cluster 3 is enriched for Classical/Progenitor patients. Driver gene mutations and clinical variables show no strong cluster-specific enrichment, suggesting that the identified clusters primarily reflect transcriptional subtype differences rather than mutational or clinical features.
