@@ -6,10 +6,10 @@ output: html_document
 
 
 Here we want to analyze if we can predict whether a patient carries a specific mutation from their gene expression profile alone
-So instead of looking at the mutation and then the changed expression, we ask is expression can lead to mutation. 
+So instead of looking at the mutation and then the changed expression, we ask if expression can lead to mutation. 
 We will be using the 
-                    Elasic Net Logistic Regression  
-                                                   , which will act as a smart filter, automatically shrinking the noise of irrelevant genes to zero while keeping groups oof biologically related genes together. 
+                     Elasic Net Logistic Regression  
+                                                   , which will act as a smart filter, automatically shrinking the noise of irrelevant genes to zero while keeping groups of biologically related genes together. 
 The input X will be the gene expression data (TPM) and the Output Y the mutation status of a specific driver gene                                                 
 This model will be helpful in reducing our data points (since we have 20,000 total genes) 
 the ´Lasso´ component shrinks hundreds of useless gene weights to EXACTLY ZERO.    (Automatic Feature Selection)           
@@ -17,13 +17,13 @@ The ´Ridge´component keeps highly correlated pathway genes together so the mod
 the result will include selected key biomarker genes 
 
 Downloading Elastic net logistic regression package - 
-I choose this one since it is widely used and a standard package for doing regressions.
+This one is chosen since it is widely used and a standard package for doing regressions.
 ```{r}
 if (!require("glmnet")) install.packages("glmnet")
 library(glmnet)
 ```
 
-Preparing the TPM data, just as in 5.1 (see for additional information)
+Preparing the TPM data, just as in 5.1 (see 5.1 for additional information)
 ```{r}
 # Extracting TPM matrix from data_se
 tpm_matrix <- assay(data_se, "tpm_unstrand")
@@ -94,14 +94,14 @@ names(mutation_status) <- driver_genes
 # Checking mutation frequencies
 sapply(mutation_status, sum)
 ```
-The number of patienst for each driver gene can not be too low- here the numbers work 
+The number of patients for each driver gene can not be too low - in this case the numbers work 
 
 #Running elastic net with cross validation for each gene
 we wont be using accuracy as the optimisation marker. Why? 
 in PAAD, driver gene mutations are not distributed evenly which makes it unbalanced 
 Optimizing for accuracy might make the model focus on the majority class (since the probability to guess right would be higher, thus also the accuracy) but it wont find the rare mutations we are looking for 
-rather, we will be using AUC (area under the ROC Curve
-AUC measures the ability of a binary classifier to distinguish between positive and negative classes, with higher values indicating better performance.
+rather, we will be using AUC (area under the ROC Curve)
+AUC measures the ability of a binary classifier to distinguish between two classes (eg. positive vs negative or diseased vs healthy), with higher values indicating better performance.
 ```{r}
 # Store results
 auc_results <- list()
@@ -153,7 +153,7 @@ barplot(auc_values,
         ylim = c(0, 1),
         names.arg = driver_genes)
 
-# Adding reference line at 0.5 (model does not perform better than random guessing)
+# Adding reference line at 0.5 (model does not perform better than random guessing if below line)
 abline(h = 0.5, col = "black", lty = 2, lwd = 2)
 
 # Adding reference line at 0.75 (commonly used threshold for good prediction. anything above means the mutation leaves a detectable transcriptional footprint)
@@ -168,9 +168,9 @@ legend("topright",
 ```
 Interpretation:
 
-CDKN2A: best prediction, makes sense Biologically: its loss has very strong transcriptional consequences including loss of cell cycle control genes
-KRAS: surprisingly high given KRAS is mutated in 90% of patients, leaving only few wildtype patients to compare against. but know to drive PAAD
-TP53: strong, TP53 loss affects hundreds of target genes
+CDKN2A: best prediction, makes sense Biologically: its loss has very strong transcriptional consequences including loss of cell cycle control genes and affects own expression
+KRAS: surprisingly high given KRAS is mutated in 90% of patients, leaving only few wildtype patients to compare against. but known to drive PAAD
+TP53: strong, TP53 loss affectsa multitude of target genes
 SMAD4: just below the 0.75 threshold, still well above random chance. might be because SMAD4 is involved in a late stage metastasis pathway and maybe transcriptomic signal might be quieter 
 
 
@@ -280,6 +280,6 @@ Looking at the results, there no big difference.
 since the sample size is small (4 driver genes) running an standard p value test to check significance is useless, 
 
 
-#To conclude, one should choose to use the 2000 Highle variable genes (TOP 2000)
+#To conclude, one should choose to use the 2000 Highly variable genes (TOP 2000)
 since its preserves the core biological signal way better, leaving out noise and not overfitting (eg. Smad4 results)
 
