@@ -4,7 +4,7 @@ authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
 output: html_document
 ---
 
-
+Main questions asked in this part of our project will be: 
 What are the recurrent somatic copy number aberrations in PAAD,
 how do they relate to the known driver genes, 
 how can they be visualised alongside the SNV data
@@ -23,7 +23,7 @@ gistic_thresholded <- getData(gistic, type = "GISTIC", platform = "ThresholdedBy
 
 ```{r}
 # Set gene symbols as row names using row index, not column name
-#i ran into myny problems here since i constantly lost naming of columns 
+#this chunk is added since the reoccurent loss of column names was a frequent problem when running this markdown  
 gistic_raw <- getData(gistic, type = "GISTIC", platform = "ThresholdedByGene")
 gene_names <- as.character(gistic_raw[, "Gene.Symbol"])
 gistic_numeric <- as.data.frame(gistic_raw[, 4:ncol(gistic_raw)])
@@ -161,7 +161,7 @@ text(x = key_positions,
 
 #2.3 focal vs. arm-level events 
 
-focal meaning specific genes are targeted (driver) and arm-level meaning the entire chromosome arm is affected
+Focal meaning specific genes (a small region) are targeted (driver) and arm-level meaning the entire chromosome arm is affected
 
 calculation of aneuploidy score per patient (how many chromosome arms are altered in each patient)
 ```{r}
@@ -227,14 +227,14 @@ legend("topright",
 ```
 I checked this result with the cBioportal which looked at our used TGCA dataset - it is acceptable. reasons for low score: masked cns data, 
 
-Anpleudy score 
+Aneuploidy score 
 (number of altered chromosome arms per patient)
 ```{r}
 #we first need to look at and define the chromosome arms and their position from the segment data 
 head(cnv_tumor[, c("Chromosome", "Start", "End", "Segment_Mean", "Sample")])
 ```
 ````{r}
-#to define chromosome arm boundaries, we need to mid the centromeres (p)ositions hg38)
+#to define chromosome arm boundaries, we need to mind the centromeres (positions hg38)
 centromeres <- data.frame(
   chr = as.character(c(1:22, "X")),
   centromere = c(123400000, 93900000, 90900000, 50000000, 48800000,
@@ -278,9 +278,9 @@ summary(aneuploidy_df$aneuploidy_score)
 ````
 
 CIN: identifying high vs low chromosomal instability in patients 
-this has clinical relevance and will become useful in path 3 
+this has clinical relevance and will be further used in following analyses  
 ```{r}
-#high is above median of FGA 
+#a high score is considered above the median of FGA 
 fga_df$CIN_group <- ifelse(fga_df$FGA > median(fga_df$FGA), "High CIN", "Low CIN")
 
 table(fga_df$CIN_group)
@@ -315,7 +315,7 @@ deep_del_freq <- apply(gistic_thresholded, 1,
 head(sort(deep_del_freq, decreasing = TRUE), 10)
 
 ```
-Main deletions stem from CDKN2A, or neighbour 2B 
+Main deletions stem from CDKN2A, which is one of our drivers, or its neighbour CDKN2B 
 ```{r}
 
 #what are the top amplified genes?
@@ -333,7 +333,8 @@ Main amplifications stem from GATA
 
 
 KRAS: 
-we will take a closer look at this oncogene, at KRAS amplification and KRAS mutation 
+since Kras is our only oncogene out of our four drivers, 
+we will take a closer look, at KRAS amplification and KRAS mutation 
 ```{r}
 # We want to look at mutation in KRAS vs Amplification, so we need to look at both data sets 
 #KRAS CNA status from GISTIC
@@ -360,7 +361,7 @@ print(kras_fisher)
 
 #No benjamini FDR needed since we run the test on one single contingency table 
 ```
-Visualization of Contingency table/fisher test from above (because that is easier to interpret than some numbers)
+Visualization of Contingency table/fisher test from above for easier interpretation
 ```{r}
 #in order for plotting to work, we need a dataframe, not just a table 
 kras_plot_df <- as.data.frame(kras_table)
@@ -385,7 +386,7 @@ mtext(paste0("Fisher's p = ", round(kras_fisher$p.value, 4),
 #2.5 extended oncoprint
 we integrate sCNA into SNV data 
 
-In order to match both data sets, we need to make sure if the barcodes differ 
+In order to match both data sets, we need to make sure the barcodes do not differ. If they do, we need to match them.
 ```{r}
 #MAF patient barcodes
 head(maf_data$Tumor_Sample_Barcode)
@@ -575,7 +576,7 @@ par(xpd = FALSE)
 Extended oncoprint
 This version is the final one, based on the oncoprint from Path 1 
 ```{r}
-# Oncoprint function of Path 1 
+# Oncoprint function of Path 1 will be used, not the self implemented one
 
 #defines function oncoprint_all_genes
 oncoprint_all_genes <- function(maf_object, top = 30) {
@@ -797,7 +798,7 @@ barplot(t(plot_matrix),
 ```
 
 
-supressors and co ocurence? 
+Supressors and Co-occurrence? 
 ```{r}
 # Fisher's exact test - does it happen more often than one would expect by chance? 
 #for all three tumour suppressors
@@ -836,12 +837,12 @@ print(fisher_df)
 significant two hit patterns since p values below 0,05,
 high odds ratios mean thoe genes are more likely to have a point mutation and deletion of same gene 
 looking at TP53: LOH is observeD (loss of heterozygosity), deletion of 17p arm known phenomenon 
-
+Those results are consistent with the Two-Hit hypothesis in which a Tumorsupressor gene becomes deactivated/loses its function if one allele is mutated and the other deleted
 
 
 
 #2.7 - clinical correlations with FGA 
-will make use of data gained in 2.3 and 2.4
+will make use of data gained in 2.3 and 2.4 and link those together, giving a broader understanding of patient prognosis and cancer progression
 
 #Correlation Aneuploidy and FGA
 ```{r}
@@ -885,7 +886,7 @@ reminder: FGA= proportion of genome altered, aneuploidy score= counts discrete a
 
 
 #Correlation TMB and FGA 
-Now we want to look at the correlation between FGA and TMB (TMB taken from Oncoprint of path 1) 
+Now we want to look at the correlation between FGA and TMB 
 we will use a spearman correlation (since we dont know if the distribution will be normal)
 ```{r}
 # Since I am not working with the data gained in path 1, I will look at the TMB manually 
@@ -957,7 +958,7 @@ legend("topright",
        bty = "n",
        cex = 0.9)
 ```
-this is not a good visualization. The hypermutant distorts the plot and we can not observe a curve and trend. 
+this is not a good visualization. The hypermutant distorts the plot and we can not observe a curve or trend. 
 thus, we will remove this one datapoint in the next plot. 
 
 ```{r}
@@ -1056,7 +1057,7 @@ legend("topright",
                        round(age_cor$p.value, 4)),
        bty = "n")
 ```
-no correlation- was worth a try chromosomal instability accumulates independently of age.(still, there are almost no patients below the age of 40) 
+no correlation- was worth a try. Chromosomal instability accumulates independently of age. (still, there are almost no patients below the age of 40) 
 
 
 #FGA and tumor stage
@@ -1069,7 +1070,7 @@ table(combined_df$ajcc_pathologic_stage)
 stage_df <- combined_df[!is.na(combined_df$ajcc_pathologic_stage) & 
                          combined_df$ajcc_pathologic_stage != "not reported", ]
 
-# we dont need to differenciate between every stage (I-IV) so We will simplify to early (including I and II) vs late (III and IV)
+# we dont need to differenciate between every stage (I-IV) so We will simplify to early (including I and II) vs late (III and IV). (This is decided since they were no significant differences between stage I and II or between III and IV)
 stage_df$stage_group <- ifelse(
   grepl("Stage I$|Stage IA|Stage IB|Stage II$|Stage IIA|Stage IIB", 
         stage_df$ajcc_pathologic_stage),
@@ -1095,7 +1096,7 @@ legend("topright",
                        round(wilcox_result$p.value, 4)),
        bty = "n")
 ````
-p=0,489 -> only moderate effect, not significant difference. not unusal since PAAD is known to be genomically unstable across all stages 
+p=0,489 -> only moderate effect, no significant difference. not unusal since PAAD is known to be genomically unstable across all stages 
 
 
 #Survival rate in relation to CIN 
@@ -1155,7 +1156,7 @@ legend("bottomleft",
        bty = "n")
 ```
 High CIN seems to actually have a benefical effect on survival propabililty: unusual and not expected, but known as the CIN paradox: 
-high CIn has a negative impact on tumor fitness and elevated immune recognition
+high CIN has a negative impact on tumor fitness and elevated immune recognition
 
 
 
