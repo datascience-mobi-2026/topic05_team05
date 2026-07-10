@@ -1,0 +1,169 @@
+---
+title: "1.7 Pathway-Level Mutation Aggregation"
+output: html_document
+date: "2026-06-01"
+---
+
+```{r}
+## Extract the mutation table from the MAF object
+mut_df <- maf@data
+
+## Keep only the columns actually needed
+mut_df <- mut_df[, c("Tumor_Sample_Barcode", "Hugo_Symbol")]
+
+## Build a patient × gene table counting mutations
+mut_table <- table(mut_df$Tumor_Sample_Barcode, mut_df$Hugo_Symbol)
+
+## Convert counts to a clean 0/1 mutation matrix
+mutation_matrix <- as.matrix(mut_table)
+mutation_matrix[mutation_matrix > 0] <- 1   # any mutation → 1
+
+## Cleaning row/column names
+rownames(mutation_matrix) <- rownames(mut_table)
+colnames(mutation_matrix) <- colnames(mut_table)
+```
+
+```{r}
+## Load KEGGREST
+if (!requireNamespace("KEGGREST", quietly = TRUE)) {
+  install.packages("KEGGREST")
+}
+library(KEGGREST)
+
+## Get all human KEGG pathways
+kegg_pathways <- keggList("pathway", "hsa")
+
+# Convert to a clean data frame
+kegg_pathways_df <- data.frame(
+  pathway_id = names(kegg_pathways),
+  pathway_name = as.character(kegg_pathways),
+  stringsAsFactors = FALSE
+)
+
+## For each pathway, fetch all member genes
+pathway_list <- lapply(kegg_pathways_df$pathway_id, function(pid) {
+  keggGet(pid)[[1]]$GENE
+})
+
+## Convert KEGG gene entries into HGNC symbols
+# KEGG returns: c("1234", "TP53", "5678", "BRCA1", ...)
+# → even positions = gene symbols
+
+extract_symbols <- function(gene_vector) {
+  if (is.null(gene_vector)) return(character(0))
+  gene_vector[seq(2, length(gene_vector), by = 2)]
+}
+
+gene_symbols <- lapply(pathway_list, extract_symbols)
+
+## Clean KEGG gene symbols
+clean_symbol <- function(x) {
+  # keep only the part before the semicolon
+  x <- sub(";.*", "", x)
+  # trim whitespace
+  x <- trimws(x)
+  return(x)
+}
+
+# Apply cleaning to all gene symbols
+gene_symbols_clean <- lapply(gene_symbols, clean_symbol)
+
+## Build pathway_df (pathway × gene)
+pathway_df <- data.frame(
+  pathway = rep(kegg_pathways_df$pathway_name, lengths(gene_symbols_clean)),
+  gene    = unlist(gene_symbols_clean),
+  stringsAsFactors = FALSE
+)
+
+# Clean pathway names
+pathway_df$pathway <- gsub(" - Homo sapiens \\(human\\)", "", pathway_df$pathway)
+```
+
+```{r}
+## Prepare pathway and patient identifiers
+pathways <- unique(pathway_df$pathway)
+patients  <- rownames(mutation_matrix)
+
+# Create an empty matrix: pathways × patients
+pathway_matrix <- matrix(
+  0,
+  nrow = length(pathways),
+  ncol = length(patients),
+  dimnames = list(pathways, patients)
+)
+
+## Mark a pathway as "altered" if ANY gene in that pathway is mutated in a patient
+for (pw in pathways) {
+  
+  # All genes belonging to this pathway
+  pw_genes <- pathway_df$gene[pathway_df$pathway == pw]
+  
+  # Only keep genes that actually exist in the mutation matrix
+  pw_genes <- intersect(pw_genes, colnames(mutation_matrix))
+  if (length(pw_genes) == 0) next
+  
+  # Subset mutation matrix to pathway genes
+  sub <- mutation_matrix[, pw_genes, drop = FALSE]
+  
+  # A patient is "altered" if at least one gene is mutated
+  altered <- as.integer(rowSums(sub) > 0)
+  
+  pathway_matrix[pw, ] <- altered
+}
+
+# compute frequency of pathway alteration
+pathway_freq <- rowMeans(pathway_matrix)
+
+# keep only the top 20 most altered pathways
+top_n <- 20
+top_pathways <- names(sort(pathway_freq, decreasing = TRUE))[1:top_n]
+
+pathway_matrix_top <- pathway_matrix[top_pathways, ]
+
+# library loading
+library(ComplexHeatmap)
+library(grid)
+
+# Defining Colors
+col_fun <- c("0" = "white", "1" = "blue")
+
+# Show Heatmap
+Heatmap(
+  pathway_matrix_top,                 # Matrix used for the heatmap
+  name = "Altered",
+  col = col_fun,
+  cluster_rows = FALSE,
+  cluster_columns = FALSE,
+  show_row_names = TRUE,
+  show_column_names = TRUE,           # <-- Show patientnames
+  row_names_gp = gpar(fontsize = 10), # <-- size of y-axis font
+  column_names_gp = gpar(fontsize = 2, rot = 90),  # <-- size of x-axis font
+  heatmap_legend_param = list(
+    title = "Pathway altered",
+    at = c(0, 1),
+    labels = c("No", "Yes")
+  )
+)
+```
+
+## Barplot of most mutated pathways
+```{r}
+# sort pathway frequency descending
+pathway_freq <- sort(pathway_freq, decreasing = TRUE)
+
+# shows only top 20 most mutated pathways
+top_n <- 20
+pathway_freq_top <- head(pathway_freq, top_n)
+
+# barplot
+par(mar = c(5, 20, 4, 2))  
+barplot(
+  pathway_freq_top,
+  horiz = TRUE,
+  las = 1,
+  col = "blue",
+  xlab = "Fraction of patients altered",
+  main = paste("Top", top_n, "most frequently altered pathways")
+)
+```
+

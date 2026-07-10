@@ -1,0 +1,122 @@
+```{r}
+### Load required libraries
+library(maftools)
+library(MutationalPatterns)
+library(BSgenome.Hsapiens.UCSC.hg38)
+library(ComplexHeatmap)
+library(dplyr)
+
+### 1. Build the 96‑trinucleotide mutation matrix (from maftools)
+# maftools stores the 96-context matrix in the element "nmf_matrix"
+tnm <- trinucleotideMatrix(
+  maf = maf,
+  ref_genome = "BSgenome.Hsapiens.UCSC.hg38"
+)
+
+# Extract the 96 x N mutation matrix
+mut_mat <- t(tnm$nmf_matrix)
+
+
+### 2. Load COSMIC v3.3.1 SBS signatures (GRCh38)
+cosmic <- read.table(
+  "COSMIC_v3.3.1_SBS_GRCh38.txt",
+  header = TRUE,
+  sep = "\t",
+  check.names = FALSE,
+  stringsAsFactors = FALSE
+)
+
+# Set rownames to the 96 mutation contexts
+rownames(cosmic) <- cosmic$Type
+
+
+### 3. Match COSMIC signatures to your mutation matrix
+# Identify the 96 shared trinucleotide contexts
+common_ctx <- intersect(rownames(mut_mat), cosmic$Type)
+
+# Safety check: must be exactly 96
+if (length(common_ctx) != 96) {
+  stop(paste("Context mismatch:", length(common_ctx), "of 96 contexts found."))
+}
+
+# Subset and reorder both matrices to the same context order
+mut_mat_sub <- mut_mat[common_ctx, , drop = FALSE]
+
+cosmic_sub <- cosmic[match(common_ctx, cosmic$Type), -1, drop = FALSE]
+cosmic_sub <- as.matrix(cosmic_sub)
+mode(cosmic_sub) <- "numeric"
+rownames(cosmic_sub) <- common_ctx
+
+
+### 4. Fit your mutation matrix to COSMIC signatures
+fit_res <- fit_to_signatures(mut_mat_sub, cosmic_sub)
+
+# Extract signature exposures (signatures x samples)
+exposure <- fit_res$contribution
+
+# Extract reconstructed mutation matrix (for QC)
+reconstructed <- fit_res$reconstructed
+
+
+### 5. Select biologically relevant PAAD signatures
+sig_interest <- c("SBS1", "SBS2", "SBS13", "SBS4", "SBS6", "SBS15", "SBS20")
+
+# Keep only signatures present in your exposure matrix
+sig_interest <- sig_interest[sig_interest %in% rownames(exposure)]
+
+# Subset exposure matrix
+exposure_sub <- exposure[sig_interest, , drop = FALSE]
+
+
+### 6. Cluster patients based on signature exposures
+# Transpose so rows = patients, columns = signatures
+exp_t <- t(exposure_sub)
+
+set.seed(123)
+k <- 3
+
+# Perform k-means clustering on z-scaled exposures
+km <- kmeans(scale(exp_t), centers = k)
+
+# Create a dataframe linking each patient to its cluster
+cluster_assign <- data.frame(
+  Tumor_Sample_Barcode = rownames(exp_t),
+  SigCluster = factor(km$cluster)
+)
+
+### 7. Merge clusters with clinical data + TMB
+# Get clinical and tmb_df data from MAF Dataset
+clinical <- maf@clinical.data
+tmb_df <- tmb(maf)
+
+clin_merged <- clinical %>%
+  inner_join(cluster_assign, by = "Tumor_Sample_Barcode") %>%
+  left_join(tmb_df, by = "Tumor_Sample_Barcode")
+
+
+### 8. Compare TMB across clusters
+if (nlevels(clin_merged$SigCluster) == 2) {
+  tmb_test <- wilcox.test(total_perMB ~ SigCluster, data = clin_merged)
+} else {
+  tmb_test <- kruskal.test(total_perMB ~ SigCluster, data = clin_merged)
+}
+
+tmb_test
+
+
+### 9. Heatmap of signature exposures
+# Ensure cluster order matches the heatmap columns
+cluster_assign <- cluster_assign[
+  match(rownames(exp_t), cluster_assign$Tumor_Sample_Barcode),
+]
+
+Heatmap(
+  scale(exp_t),
+  name = "Exposure (z)",
+  cluster_rows = TRUE,
+  cluster_columns = TRUE,
+  show_row_names = FALSE,
+  row_split = cluster_assign$SigCluster   # <-- FIX
+)
+```
+
