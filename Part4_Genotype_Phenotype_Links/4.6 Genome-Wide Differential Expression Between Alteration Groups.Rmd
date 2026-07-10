@@ -1,0 +1,122 @@
+---
+title: "4.6 Genome-Wide Differential Expression Between Alteration Groups"
+output: html_document
+date: "2026-06-09"
+---
+
+### Differential Expression for a Driver Mutation
+```{r}
+run_driver_DE <- function(driver_gene, tpm_matrix, alteration_matrix) {
+  
+  status <- alteration_matrix[driver_gene, ]
+  
+  # Ensure TPM column names are 12-char TCGA IDs
+  colnames(tpm_matrix) <- substr(colnames(tpm_matrix), 1, 12)
+  
+  altered <- names(status)[status > 0]
+  intact  <- names(status)[status == 0]
+  
+  # Keep only patients that exist in TPM
+  altered <- intersect(altered, colnames(tpm_matrix))
+  intact  <- intersect(intact,  colnames(tpm_matrix))
+  
+  if (length(altered) < 3 | length(intact) < 3) {
+    stop(paste("Not enough samples for driver:", driver_gene))
+  }
+  
+  results <- data.frame(
+    gene = rownames(tpm_matrix),
+    log2FC = NA,
+    pvalue = NA
+  )
+  
+  for (i in 1:nrow(tpm_matrix)) {
+    expr_alt <- as.numeric(tpm_matrix[i, altered])
+    expr_int <- as.numeric(tpm_matrix[i, intact])
+    
+    results$log2FC[i] <- log2(mean(expr_alt + 1) / mean(expr_int + 1))
+    results$pvalue[i] <- wilcox.test(expr_alt, expr_int)$p.value
+  }
+  
+  results$padj <- p.adjust(results$pvalue, method = "BH")
+  results <- results[order(results$padj), ]
+  
+  return(results)
+}
+```
+
+### Run the Differential Expression for each Mutation
+```{r}
+# For this to work you need to run "4.5 Defining Multi-Layer Alteration Status"
+DE_KRAS   <- run_driver_DE("KRAS",   tpm_matrix, alteration_matrix)
+DE_TP53   <- run_driver_DE("TP53",   tpm_matrix, alteration_matrix)
+DE_SMAD4  <- run_driver_DE("SMAD4",  tpm_matrix, alteration_matrix)
+DE_CDKN2A <- run_driver_DE("CDKN2A", tpm_matrix, alteration_matrix)
+```
+
+### Volcano Plots
+```{r}
+plot_volcano <- function(DE, driver_gene) {
+  
+  # Define significance thresholds
+  DE$significant <- DE$padj < 0.05 & abs(DE$log2FC) > 1
+  
+  # Create volcano plot
+  plot(
+    DE$log2FC, 
+    -log10(DE$padj),
+    pch = 20,
+    col = ifelse(DE$significant, "red", "grey"),
+    xlab = "log2 Fold-Change (altered vs intact)",
+    ylab = "-log10 Adjusted p-value",
+    main = paste("Volcano Plot for", driver_gene)
+  )
+  
+  # Add threshold lines
+  abline(v = c(-1, 1), col = "blue", lty = 2)
+  abline(h = -log10(0.05), col = "blue", lty = 2)
+}
+
+plot_volcano(DE_KRAS,   "KRAS")
+plot_volcano(DE_TP53,   "TP53")
+plot_volcano(DE_SMAD4,  "SMAD4")
+plot_volcano(DE_CDKN2A, "CDKN2A")
+```
+
+### Ranking für GSEA
+```{r}
+if (!requireNamespace("msigdbr", quietly = TRUE))
+    install.packages("msigdbr")
+
+library(msigdbr)
+
+hallmark_df <- msigdbr(species = "Homo sapiens", category = "H")   # load Hallmark sets
+
+hallmark_sets <- split(hallmark_df$gene_symbol, hallmark_df$gs_name)
+
+rank_for_gsea <- function(DE) {
+  ranking <- sign(DE$log2FC) * -log10(DE$padj)     # signed significance
+  names(ranking) <- DE$gene                        # gene names
+  ranking[is.finite(ranking)]                      # remove NA/Inf
+}
+
+rank_KRAS <- rank_for_gsea(DE_KRAS)
+rank_TP53 <- rank_for_gsea(DE_TP53)
+rank_SMAD4 <- rank_for_gsea(DE_SMAD4)
+rank_CDKN2A <- rank_for_gsea(DE_CDKN2A)
+
+# Install BiocManager if not installed
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+
+# Install fgsea from Bioconductor
+BiocManager::install("fgsea")
+
+library(fgsea)
+
+fgsea_res_KRAS <- fgsea(
+  pathways = hallmark_sets,
+  stats = rank_KRAS
+)
+```
+
