@@ -5,6 +5,9 @@ date: "2026-05-12"
 ---
 
 ```{r}
+library(maftools)
+maf <- read.maf(maf_data)
+
 # Definiert eine Funktion namens oncoprint_all_genes
 oncoprint_all_genes <- function(maf_object, top = 30) {
   
