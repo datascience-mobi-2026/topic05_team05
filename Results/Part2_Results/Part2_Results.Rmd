@@ -1,0 +1,40 @@
+---
+title: "Part 2 Results: Copy Number Alterations"
+author: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+output:
+  github_document: default
+  pdf_document: default
+---
+
+## Research Question
+
+**What are the recurrent sCNAs and how do they relate to part 1?**
+
+## Overview
+
+This part characterizes somatic copy number alterations (sCNAs) within the PAAD cohort using GISTIC derived copy number data. The analysis investigates recurrent amplification and deletion events, identifies significantly altered genomic regions,and evaluates the overall burden of copy number alterations across patients.
+The goal of this analysis is to assess genomic instability patterns within PAAD and identify large-scale genomic alterations that may contribute to tumor heterogeneity.
+
+The complete analysis workflow, including all preprocessing steps, statistical analyses and code can be found in the corresponding [Analysis/Part2](../../Analysis/Part2_Copy_Number_Alterations/) folder.
+
+---
+
+# 2.0 sCNA Analysis
+
+
+
+# Summary
+
+
+
+# Detailed Analysis
+
+The detailed analysis workflow, including preprocessing steps statistical analyses and code can be found in the corresponding analysis document:
+
+- [Part 2.0 Analysis](../../Analysis/Part2_Copy_Number_Alteration/2.0%20sCNA%Analysis.Rmd)
+
+For an overview of all project results, return to the [Results Overview](../README.md).
+
+### Next Analysis Part
+
+The results of the following analysis part are available here: [Part 3 Results](../Part3_Results/Part3_Results.md)

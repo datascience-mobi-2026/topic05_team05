@@ -1,0 +1,56 @@
+---
+title: "Part 5 Results: Outcome Prediction"
+author: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+output:
+  github_document: default
+  pdf_document: default
+---
+
+## Research Question
+
+**Can we use those relations to predict patients’ outcomes?**
+
+## Overview
+
+This part focuses on the final integration and interpretation of the molecular findings generated throughout the previous analyses. The analysis combines relevant genomic, transcriptomic and/or clinical features to further investigate biological relationships and identify patterns contributing to tumor heterogeneity within the PAAD cohort.
+The goal of this analysis is to provide additional insights into the biological relevance of the identified molecular features and to further characterize their potential impact on pancreatic cancer subgroups.
+
+The complete analysis workflow, including all preprocessing steps, statistical analyses and code can be found in the corresponding [Analysis/Part5](../../Analysis/Part5_Outcome_Prediction/) folder.
+
+---
+
+# 5.1 KRAS Variant Level Analysis
+
+
+
+# 5.2 WGCNA - Co-Expression Network Analysis
+
+
+
+# 5.3 Supervised Integration, Predicting Mutation Status from Expression
+	
+
+
+# 5.4 Non-negative Matrix Factorisation (NMF) for Expression Programs
+
+
+
+# 5.5 Translational Drug Discovery Pipeline
+
+
+
+# Summary
+
+
+
+# Detailed Analysis
+
+The detailed analysis workflow, including preprocessing steps statistical analyses and code can be found in the corresponding analysis document:
+
+- [Part 5.1 Analysis](../../Analysis/Part5_Outcome_Prediction/5.1%20KRAS%20Variant%20Level%20Analysis.Rmd)
+- [Part 5.2 Analysis](../../Analysis/Part5_Outcome_Prediction/5.2%20WGCNA%20-%20Co-Expression%20Network%20Analysis.Rmd)
+- [Part 5.3 Analysis](../../Analysis/Part5_Outcome_Prediction/5.3%20Supervised%20Integration,%20Predicting%20Mutation%20Status%20from%20Expression.Rmd)
+- [Part 5.4 Analysis](../../Analysis/Part5_Outcome_Prediction/5.4%20Non-negative%20Matrix%20Factorisation%20(NMF)%20for%20Expression%20Programs.Rmd)
+- [Part 5.5 Analysis](../../Analysis/Part5_Outcome_Prediction/5.5%20Translational%20Drug%20Discovery%20Pipeline.Rmd)
+
+For an overview of all project results, return to the [Results Overview](../README.md).

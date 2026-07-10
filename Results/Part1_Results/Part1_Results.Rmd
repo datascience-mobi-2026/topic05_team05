@@ -1,0 +1,70 @@
+---
+title: "Part 2 Results: Copy Number Alterations"
+author: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+output:
+  github_document: default
+  pdf_document: default
+---
+
+## Research Question
+
+**What does the somatic mutational landscape look like at the point mutation level?**
+
+## Overview
+
+This part investigates the somatic mutational landscape of the PAAD cohort using masked somatic mutation data. The analysis focuses on identifying frequently mutated genes, characterizing mutation patterns and determining major driver genes contributing to pancreatic cancer development.
+The goal of this analysis is to provide an overview of the genomic alterations underlying the PAAD cohort and establish the foundation for subsequent integration with other molecular data types.
+
+The complete analysis workflow, including all preprocessing steps, statistical analyses and code can be found in the corresponding [Analysis/Part1](../../Analysis/Part1_Somatic_Mutation_Landscape/) folder.
+
+---
+
+# 1.2 Recurrent SNV Aberrations
+
+
+
+# 1.3 Variant Classification and Mutation Type Breakdown
+
+
+
+# 1.4 Tumor Mutational Burden
+
+
+
+# 1.5 Mutational Signatures
+
+
+
+# 1.6 Co-occurence and Mututal Exclusivity
+
+
+
+# 1.7 Pathway-Level Mutation Aggregation
+
+
+
+# 1.8 Clinical Correlations with Mutation Status
+
+
+
+# Summary
+
+
+
+# Detailed Analysis
+
+The detailed analysis workflow, including preprocessing steps statistical analyses and code can be found in the corresponding analysis document:
+
+- [Part 1.2 Analysis](../../Analysis/Part1_Somatic_Mutation_Landscape/1.2%20Recurrent%20SNV%20Aberrations.Rmd)
+- [Part 1.3 Analysis](../../Analysis/Part1_Somatic_Mutation_Landscape/1.3%20Variant%20Classification%20and%20Mutation%20Type%20Breakdown.Rmd)
+- [Part 1.4 Analysis](../../Analysis/Part1_Somatic_Mutation_Landscape/1.4%20Tumor%20Mutational%20Burden.Rmd)
+- [Part 1.5 Analysis](../../Analysis/Part1_Somatic_Mutation_Landscape/1.5%20Mutational%20Signatures.Rmd)
+- [Part 1.6 Analysis](../../Analysis/Part1_Somatic_Mutation_Landscape/Co-occurence%20and%20Mututal%20Exclusivity.Rmd)
+- [Part 1.7 Analysis](../../Analysis/Part1_Somatic_Mutation_Landscape/1.7%20Pathway-Level%20Mutation%20Aggregation.Rmd)
+- [Part 1.8 Analysis](../../Analysis/Part1_Somatic_Mutation_Landscape/1.8%20Clinical%20Correlations%20with%20Mutation%20Status.Rmd)
+
+For an overview of all project results, return to the [Results Overview](../README.md).
+
+### Next Analysis Part
+
+The results of the following analysis part are available here: [Part 2 Results](../Part2_Results/Part2_Results.md)
