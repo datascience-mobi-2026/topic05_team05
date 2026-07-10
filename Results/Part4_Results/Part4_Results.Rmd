@@ -1,5 +1,5 @@
 ---
-title: "Part 2 Results: Copy Number Alterations"
+title: "Part 4 Results: Genotype Phenotype Links"
 author: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
 output:
   github_document: default
@@ -8,18 +8,26 @@ output:
 
 ## Research Question
 
-**What are the recurrent sCNAs and how do they relate to part 1?**
+**Do genomic alterations affect gene expression?**
 
 ## Overview
 
-This part characterizes somatic copy number alterations (sCNAs) within the PAAD cohort using GISTIC derived copy number data. The analysis investigates recurrent amplification and deletion events, identifies significantly altered genomic regions,and evaluates the overall burden of copy number alterations across patients.
-The goal of this analysis is to assess genomic instability patterns within PAAD and identify large-scale genomic alterations that may contribute to tumor heterogeneity.
+This part investigates the relationship between genomic alterations and transcriptional phenotypes within the PAAD cohort. Somatic mutations and copy number alterations are integrated with gene expression data to identify associations between specific genomic events and molecular tumor characteristics.
+The goal of this analysis is to understand how genomic alterations contribute to differences in transcriptional states and biological features observed across the cohort.
 
-The complete analysis workflow, including all preprocessing steps, statistical analyses and code can be found in the corresponding [Analysis/Part2](../../Analysis/Part3_Expression_Clustering/) folder.
+The complete analysis workflow, including all preprocessing steps, statistical analyses and code can be found in the corresponding [Analysis/Part4](../../Analysis/Part4_Genotype_Phenotype_Links/) folder.
 
 ---
 
-# 2.0 sCNA Analysis
+# 4.5 Defining Multi-Layer Alteration Status
+
+
+
+# 4.6 Genome-Wide Differential Expression Between Alteration Groups
+
+
+
+# 4.7 Comparing Perturbation Signatures Across Drivers
 
 
 
@@ -31,10 +39,12 @@ The complete analysis workflow, including all preprocessing steps, statistical a
 
 The detailed analysis workflow, including preprocessing steps statistical analyses and code can be found in the corresponding analysis document:
 
-- [Part 2.0 Analysis](../../Analysis/Part2_Copy_Number_Alteration/2.0%20sCNA%Analysis.Rmd)
+- [Part 4.5 Analysis](../../Analysis/Part4_Genotype_Phenotype_Links/4.5%20Defining%20Multi-Layer%20Alteration%20Status.Rmd)
+- [Part 4.6 Analysis](../../Analysis/Part4_Genotype_Phenotype_Links/4.6%20Genome-Wide%20Differential%20Expression%20Between%20Alteration%20Groups.Rmd)
+- [Part 4.7 Analysis](../../Analysis/Part4_Genotype_Phenotype_Links/4.7%20Comparing%20Perturbation%20Signatures%20Across%20Drivers.Rmd)
 
 For an overview of all project results, return to the [Results Overview](../README.md).
 
 ### Next Analysis Part
 
-The results of the following analysis part are available here: [Part 3 Results](../Part3_Results/Part3_Results.md)
+The results of the following analysis part are available here: [Part 5 Results](../Part5_Results/Part5_Results.md)
