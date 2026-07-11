@@ -39,7 +39,7 @@ The mosaic plot demonstrates a statistically significant association between KRA
 This co-occurence indicates the simultaneous presence of both mechanisms to maximize oncogenic signaling output. 
 
 
-##2.5 Extended Oncoprint 
+## 2.5 Extended Oncoprint 
 
 The sCNA Data this part focuses on was then added onto the Oncoprint from Part 1, which captures the full cooperative picture of multi-layer analyses. 
 
