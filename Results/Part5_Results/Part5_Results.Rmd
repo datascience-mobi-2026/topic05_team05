@@ -23,6 +23,30 @@ The complete analysis workflow, including all preprocessing steps, statistical a
 
 # 5.1 KRAS Variant Level Analysis
 
+This part of the project focuses on KRAS, whose mutations appear in form of nucleotide substitutions. Those were identified in this analysis just as their expression of their downstream pathway.  
+
+## Confirmation of most prominent subtypes. 
+
+In order to compare downstream expression of different subsitutions, those had to first be found. 
+
+![](../../Figures/Part5/KRAS_Variants.png)
+
+Analysis confirmed G12D to be the most prominent distribution, which correlated with our prognosis based on PAAD literature. 
+
+## Comparing VAF between subgroups
+
+Calculating and comparing (via a Kruskal-Wallis test) the Variant Allele Frequency between the three subgroups did not result in any significant differences, indicating that no variant is under stronger clononal selection than others based on VAF. 
+
+VAF for each subgroup exhibited a median below the 0.5 heterozygous threshold, which reflects how the wildtype allele is usually retained. 
+
+![](../../Figures/Part5/KRAS_VAF.png)
+
+
+## Comparing downstream expression 
+
+A second Kruskal-Wallis test then confirmed the known biological differences in Kras variants to not have any significant difference in RAS pathway gene expression. This lets us conclude that on a transcriptional level, variants probably share a similar downstream pathway. 
+
+
 
 
 # 5.2 WGCNA - Co-Expression Network Analysis
@@ -30,14 +54,94 @@ The complete analysis workflow, including all preprocessing steps, statistical a
 
 
 # 5.3 Supervised Integration, Predicting Mutation Status from Expression
-	
+
+Now taking a different approach, this part will focus on whether or not it is possible to predict a patients specific mutation from their gene expression profile alone. 
+
+For this, the top 2000 most variable genes were used for Elastic Net Logistic Regression, which allowed further comparison between our four main driver genes. 
+
+
+![](../../Figures/Part5/Elastic_Net_Regression.png)
+
+All four driver mutations showed consistently high AUC (Area under the Roc Curve) values.
+Therefore accurate predictions of underlying mutations based on gene expression proved to be successful. 
+
 
 
 # 5.4 Non-negative Matrix Factorisation (NMF) for Expression Programs
 
+The main question asked in this part will be whether we can predict cell states, so distinct transcriptional programs currently active in PAAD patients. 
+Instead of taking a hard clustering approach (as done in Part 3, see k-means) which assigns patients to single, isolated clusters, this following soft clustering will capture the true tumor cellular heterogeneity of cancer tumors. 
+
+## Non-negative Matrix Factorization (NMF)
+
+NMF will offer the multi-component framework needed to deconstruct the global expression matrix into additive biological programs, allowing us to look at the fractional blend of multiple cellular profiles active in each patient. 
+The unsupervised clustering with k = 5 (decided on the results of Cophenetic Correlation Plots) revealed 5 distinct components each identifying with a different cellular program. 
+
+
+![](../../Figures/Part5/NMF_Component_Activity_per_Patient.png)
+
+
+Identifying and characterizing the top 20 mutated genes inside of each component revealed the following subtypes: 
+
+Component 1 (C1: Neuroendocrine): representing pancreatic neuroendocrine tumor (PanNET) profiles. 
+Its cohort is small and demonstrates an unexpected cell program, identifying this component as a rare PAAD subtype, which is further proved by its lack of KRAS mutations and little expression of the other driver mutations. 
+
+Component 2 (C2: Classical / Ductal Epithelial): representing classic epithelial malignant tumor cells.
+This component is characterized by high TP53 and CDKN2A mutations, explaining its aggression and malignancy. 
+
+Component 3 (C3: Exocrine / Acinar): representing healthy parenchymal tissue contamination captured during resection.
+
+Component 4 (C4: Immune): representing B-cell and plasma cell infiltration within the tumor microenvironment.
+
+Component 5 (C5: Basal-like / Stroma): represening an aggressive, poorly-differentiated squamous phenotype with desmoplastic stroma.
+Given the dominant nature of both KRAS and TP53 mutations within this subtype, this malignancy can be explained. 
+
+## Connection of components to prognosis
+
+To further analyze the found components, a Kaplan-Meier plot was used to visualize survival probability, giving further insights into each components traits. 
+
+![](../../Figures/Part5/Kaplan_Meier_Plot.png)
+
+C2 (classical epithelial subtype) and C5 (basal-like subtype) prove to be of malignant nature while C1 (neuroendocrine) yet again stands out as being a non-standard PAAD subtype for having a good survival prognosis. 
+
+## Cross-Validation with clinical data
+
+To validate our categorizations with previously published PAAD literature, the found components were compared to those of Moffitt et at. (which proposed a 2-component framework) and Bailey et al. (5-component framework), respectively. 
+
+![](../../Figures/Part5/Alluvial_Plot.png)
+
+This multi-layer alluvial pathing traced individual patient trajectories across all three classification systems, revealing flawless structural consensus. 
+Thus, we consider our 5 component framework and its respective cellular programs to be confirmed and applicable for following analyses. 
 
 
 # 5.5 Translational Drug Discovery Pipeline
+
+Transcriptomic classification using Non-Negative Matrix Factorization provided valuable insight into the biological heterogeneity of pancreatic cancer which opens the path to translating these expression patterns into viable clinical options.
+To bridge this gap, this section deploys the "oncoPredict" machine learning pipeline by using drug screening data from the Cancer Therapeutics Response Portal (CTRP).  
+
+The primary objectives the prediction of drug sensitivity of each component just as the drug to which they are most sensitive to. 
+
+## Drug Sensitivity Prediction 
+
+![](../../Figures/Part5/Drug_Sensitivity_Prediction.png)
+
+Global cross-cohort screening initially revealed an absolute segregation between a hyper-sensitive microenvironment cluster (notably C4 and C1) and a highly chemoresistant malignant block consisting of C2 (Classical) and C5 (Basal-like) tumors. 
+
+## Drug per Component 
+
+While the previous analysis looked at which drugs would be the best fit for all 5 components together, the next step was to focus on each subtype respectively, identifying which drug was predicted to work best for each. 
+This time, Component 1 (neuroendocrine subtype) was excluded for its unusual PAAD nature.
+
+The first run chose Leptomycin B (an inhibitor of nuclear export) as the best drug for each of the 4 remaining subtypes. 
+Since Leptomycin B triggers apoptosis in not only tumor cells but also healthy ones, it is historically limited in the clinic due to systemic toxicity.
+
+In a next step, Leptomycin B was therefore excluded. 
+This changed the best fit to LBH-589, known as Panobinostat (an Histone-Deacetylase inhibitor) for the components C2, C3 and C4. Most notably, the universally chemoresistant C5 (Basal-like) phenotype demonstrated an isolated, acute reliance on the second-generation Hsp90 chaperone inhibitor AT13387, known as Onalespib. 
+
+## The Undruggable Genomic Layer
+
+Since KRAS and TP53 were identified to be defining the malignant nature of C2 and C5, the next drug prediction focused on those respectively.  
+Screening for individual KRAS and TP53 drivers yielded zero single-agent hits, mathematically confirming the notoriously "undruggable" and complex nature of these core alterations when targeted in isolation.
 
 
 
