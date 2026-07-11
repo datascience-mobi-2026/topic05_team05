@@ -1,12 +1,17 @@
 ---
 title: "3.1 Clustering Methods"
-authors: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
-output: html_document
+authors: Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
 ---
 
 ```{r setup, include=FALSE}
 library(pheatmap)
 library(cluster)
+
+load("../../PAAD_workspace.RData")
 
 knitr::opts_chunk$set(
   echo = TRUE,
@@ -23,15 +28,18 @@ Raw TPM values follow a strongly right-skewed distribution, meaning that highly 
 # 1. Log2-transformation
 log2_tpm <- log2(tpm_matrix + 1)
 
-# 2. Converting matrices into vectors and removing zero values (focus on expressed genes and avoid a dominant zero bar for visualization)
+# 2. Converting matrices into vectors and removing zero values (focus on expressed genes
+# and avoid a dominant zero bar for visualization)
 raw_values <- as.vector(tpm_matrix)
 raw_values <- raw_values[raw_values > 0]
 
 log2_values <- as.vector(log2_tpm)
 log2_values <- log2_values[log2_values > 0]
 
-# 3. Drawing a random sample (1000 values are representative for better and faster visualization)
-set.seed(42) # for reproducibility (otherwise, random initialization always leads to different results)
+# 3. Drawing a random sample (1000 values are representative for better and faster
+# visualization)
+set.seed(42) # for reproducibility (otherwise, random initialization always leads to
+             # different results)
 sample_raw <- sample(raw_values, 1000)
 sample_log2 <- sample(log2_values, 1000)
 
@@ -79,7 +87,8 @@ dim(log2_tpm_2000)
 To put all genes on the same scale, we apply Z-score scaling to each gene. Without scaling genes with high absolute expression values would dominate distance calculations during clustering. Z-score scaling transforms each gene to have a mean of 0 and a standard deviation of 1, ensuring that all genes contribute equally to the clustering.
 
 ```{r Z_score_scaling}
-# 1. Defining the Z-score function (subtract the mean and divide by the standard deviation)
+# 1. Defining the Z-score function (subtract the mean and divide by the standard
+# deviation)
 zscore <- function(x) {
   (x - mean(x, na.rm = TRUE)) / sd(x, na.rm = TRUE)
 }
@@ -88,7 +97,8 @@ zscore <- function(x) {
 log2_tpm_500_scaled <- t(apply(log2_tpm_500, 1, zscore))
 log2_tpm_1000_scaled <- t(apply(log2_tpm_1000, 1, zscore))
 log2_tpm_2000_scaled <- t(apply(log2_tpm_2000, 1, zscore))
-# Since apply() automatically transposes the matrix, we have to use t() to transpose it back again (we want dimension: genes x patients)
+# Since apply() automatically transposes the matrix, we have to use t() to transpose it
+# back again (we want dimension: genes x patients)
 
 # 3. Checking the Z-score scaling (mean = 0, sd = 1)
 mean(log2_tpm_500_scaled[1, ])
@@ -121,8 +131,9 @@ The following section is a brief overview of the subtype definitions proposed by
 # annotation = subtype label for each patient
 
 plot_correlation_heatmap <- function(scaled_matrix, title) {
-  similarities <- cor(scaled_matrix, method = "pearson") # Pearson patient-patient correlation matrix
-  diag(similarities) <- NA # prevents the self-correlating diagonal to dominate the plot (appears grey)
+  similarities <- cor(scaled_matrix, method = "pearson") # Pearson patient-patient
+                                                         # correlation matrix
+  diag(similarities) <- NA # prevents the self-correlating diagonal to dominate the plot
   
   annotation <- data.frame(
     Moffitt_Subtype = as.factor(moffitt_named),
@@ -131,12 +142,17 @@ plot_correlation_heatmap <- function(scaled_matrix, title) {
   
   annotation_colors <- list(
     Moffitt_Subtype = c("Basal" = "#D85A30", "Classical" = "#F7DED6"),
-    Bailey_Subtype = c("Squamous" = "#042C53", "Immunogenic" = "#185FA5", "Progenitor" = "#85B7EB", "ADEX" = "#D7EAFD")
+    Bailey_Subtype = c("Squamous" = "#042C53",
+                       "Immunogenic" = "#185FA5",
+                       "Progenitor" = "#85B7EB",
+                       "ADEX" = "#D7EAFD")
   ) # defines the assigned subtype colors
   
-  rownames(annotation) <- colnames(similarities) # match patient IDs (which subtype label belongs to which patient)
+  rownames(annotation) <- colnames(similarities) # match patient IDs (which subtype
+                                                 # label belongs to which patient)
   
-  col_fun <- colorRampPalette(c("#0C447C", "#FFFFFF", "#D85A30"))(100) # colors for the expression scale bar
+  col_fun <- colorRampPalette(c("#0C447C", "#FFFFFF", "#D85A30"))(100) # colors for
+                                                                       # expression scale
   
   pheatmap(similarities,
            show_rownames = FALSE, # hides patient IDs
@@ -150,7 +166,8 @@ plot_correlation_heatmap <- function(scaled_matrix, title) {
 }
 
 # 2. Preparing the subtype annotations
-moffitt <- sample_metadata@listData$`paper_mRNA Moffitt clusters (All 150 Samples) 1basal  2classical` # extracts subtype labels from the sample_metadata
+moffitt <- sample_metadata@listData$`paper_mRNA Moffitt clusters (All 150 Samples) 1basal  2classical`
+# extracts subtype labels from the sample_metadata
 moffitt_named <- sapply(moffitt, function(x) {
   if (is.na(x)) return(NA)
   if (x == 1) return("Basal")
@@ -191,7 +208,7 @@ set.seed(42) # again for reproducibility
 # 500 HVGs
 kmeans_500 <- lapply(2:4, function(k) {
   kmeans(t(log2_tpm_500_scaled), centers = k, nstart = 25)
-}) # performs k-means clustering for different numbers of clusters (k) over 25 random starts
+}) # performs k-means clustering for different cluster numbers (k) over 25 random starts
 names(kmeans_500) <- c("k2", "k3", "k4")
 
 # 1000 HVGs
@@ -257,7 +274,10 @@ Another common approach for determining the optimal number of clusters is the si
 
 ```{r silhouette_method}
 # 1. Optimal number of clusters - silhouette method
-# To run the method, we need to compute the pairwise distances between all patients in the data matrix. We use the Pearson distance since it captures similarity in expression patterns rather than absolute differences in expression values (euclidean distance): Pearson distance = 1 - correlation
+# To run the method, we need to compute the pairwise distances between all patients in
+# the data matrix. We use the Pearson distance since it captures similarity in
+# expression patterns rather than absolute differences in expression values
+# (euclidean distance): Pearson distance = 1 - correlation
 D_500  <- as.dist(1 - cor(log2_tpm_500_scaled, method = "pearson"))
 D_1000 <- as.dist(1 - cor(log2_tpm_1000_scaled, method = "pearson"))
 D_2000 <- as.dist(1 - cor(log2_tpm_2000_scaled, method = "pearson"))
@@ -265,7 +285,8 @@ D_2000 <- as.dist(1 - cor(log2_tpm_2000_scaled, method = "pearson"))
 sil_500 <- sapply(2:10, function(k) {
   set.seed(42)
   km <- kmeans(t(log2_tpm_500_scaled), centers = k, nstart = 25)
-  mean(silhouette(km$cluster, D_500)[, 3]) # mean of all silhouette values (saved in third column of silhouette() function)
+  mean(silhouette(km$cluster, D_500)[, 3]) # mean of all silhouette values (saved in
+                                           # third column of silhouette() function)
 })
 
 sil_1000 <- sapply(2:10, function(k) {
@@ -309,12 +330,13 @@ Both the elbow and silhouette methods suggest k=3 as the best number of clusters
 To validate the k-means clustering results, we apply hierarchical clustering using the same Pearson correlation-based distance matrices. We use average linkage and cut the resulting dendrogram at k=3 to obtain cluster assignments comparable to k-means.
 
 ```{r hierarchical_clustering}
-# 1. Hierarchical clustering (using the same pearson distance matrix as silhouette method)
+# 1. Hierarchical clustering (using same pearson distance matrix as silhouette method)
 hc_500 <- hclust(D_500, method = "average")
 hc_1000 <- hclust (D_1000, method = "average")
 hc_2000 <- hclust (D_2000, method = "average")
 
-# 2. Cut dendrogramm into k clusters(only using the optimal number of clusters from the previous analysis with k=3)
+# 2. Cut dendrogramm into k clusters (only using the optimal number of clusters from the
+# previous analysis with k=3)
 hc_500_k3 <- cutree(hc_500, k = 3)
 hc_1000_k3 <- cutree(hc_1000, k = 3)
 hc_2000_k3 <- cutree(hc_2000, k = 3)
@@ -323,14 +345,21 @@ hc_2000_k3 <- cutree(hc_2000, k = 3)
 table(kmeans_500$k3$cluster,  hc_500_k3)
 table(kmeans_1000$k3$cluster, hc_1000_k3)
 table(kmeans_2000$k3$cluster, hc_2000_k3)
-# rows = k-means clusters, colums = hc clusters, values = number of patients that are assigned to that combination
-# Cluster numbers are assigned randomly which means that the diagonal does not need to match, which is why we also calculate the percentage agreement between the two methods for better comparison
+# rows = k-means clusters, colums = hc clusters, values = number of patients that are
+# assigned to that combination
+# Cluster numbers are assigned randomly which means that the diagonal does not need to
+# match, which is why we also calculate the percentage agreement between the two methods
+# for better comparison
 
 # 4. Percentage agreement between k-means and hierarchical clustering
 agreement <- function(km_clusters, hc_clusters) {
   tab <- table(km_clusters, hc_clusters)
-  best_match <- sum(apply(tab, 1, max)) # For each k-means cluster (row), find the hc cluster with most overlap (max); sum these up to get the total number of correctly matched patients
-  round(best_match / length(km_clusters) * 100, 1) # Divide by total number of patients and convert to percentage
+  best_match <- sum(apply(tab, 1, max)) # For each k-means cluster (row), find the hc
+                                        # cluster with most overlap (max); sum these up
+                                        # to get the total number of correctly matched
+                                        # patients
+  round(best_match / length(km_clusters) * 100, 1) # Divide by total number of patients
+                                                   # and convert to percentage
 }
 
 agreement(kmeans_500$k3$cluster,  hc_500_k3)
