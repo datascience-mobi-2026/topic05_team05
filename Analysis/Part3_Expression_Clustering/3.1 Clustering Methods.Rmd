@@ -1,6 +1,6 @@
 ---
 title: "3.1 Clustering Methods"
-authors: Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms
+author: Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms
 linestretch: 1.1
 output:
   pdf_document:
