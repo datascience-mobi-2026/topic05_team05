@@ -2,8 +2,8 @@
 title: "Part 3 Results: Expression Clustering"
 author: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
 output:
-  github_document: default
   pdf_document: default
+  github_document: default
 ---
 
 ## Research Question
@@ -160,8 +160,8 @@ Cluster 1 was characterized by immune-related transcriptional programs and a com
 The detailed analysis workflow, including preprocessing steps statistical analyses and code can be found in the corresponding analysis documents:
 
 - [Part 3.1 Analysis](../../Analysis/Part3_Expression_Clustering/3.1%20Clustering%20Methods.Rmd)
-- [Part 3.2 Analysis](../../Analysis/Part3_Expression_Clustering/3.2%20Cluster%20Visualization.Rmd)
-- [Part 3.3 Analysis](../../Analysis/Part3_Expression_Clustering/3.3%20Cluster%20Characterization.Rmd)
+- [Part 3.2 Analysis](../../Analysis/Part3_Expression_Clustering/3.2%20Visualizing%20Clusters.Rmd)
+- [Part 3.3 Analysis](../../Analysis/Part3_Expression_Clustering/3.3%20Characterising%20the%20Clusters.Rmd)
 
 For an overview of all project results, return to the [Results Overview](../README.md).
 

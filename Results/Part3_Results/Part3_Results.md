@@ -292,9 +292,9 @@ documents:
 - [Part 3.1
   Analysis](../../Analysis/Part3_Expression_Clustering/3.1%20Clustering%20Methods.Rmd)
 - [Part 3.2
-  Analysis](../../Analysis/Part3_Expression_Clustering/3.2%20Cluster%20Visualization.Rmd)
+  Analysis](../../Analysis/Part3_Expression_Clustering/3.2%20Visualizing%20Clusters.Rmd)
 - [Part 3.3
-  Analysis](../../Analysis/Part3_Expression_Clustering/3.3%20Cluster%20Characterization.Rmd)
+  Analysis](../../Analysis/Part3_Expression_Clustering/3.3%20Characterising%20the%20Clusters.Rmd)
 
 For an overview of all project results, return to the [Results
 Overview](../README.md).
