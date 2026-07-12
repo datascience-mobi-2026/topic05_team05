@@ -23,15 +23,15 @@ The complete analysis workflow, including all preprocessing steps, statistical a
 
 # 2.0 sCNA Analysis
 
-## 2.2 Genome-Wide CNA Landscape 
+### 2.2 Genome-Wide CNA Landscape 
 
-To gain an understanding of the found drivers of PAAD, the first analysis of this part focused on their distinct profiles, which followed the expected oncogenic and tumor-suppressor patterns: 
+To gain an understanding of the found drivers in PAAD, the first analysis of this part focused on their distinct profiles, which followed the expected oncogenic and tumor-suppressor patterns: 
 
 SMAD4, TP53 and CDKN2A showed the highest rate of copy number loss, indicating those to be tumor-supressor genes. 
 KRAS was found to be the only oncogene out of the four drivers and proved to have characteristic gene gains. 
 
 
-## 2.4 Dual-Activation in KRAS 
+### 2.4 Dual-Activation in KRAS 
 
 ![](../../Figures/Part2/KRAS_Dual_Activation.png)
 
@@ -39,13 +39,13 @@ The mosaic plot demonstrates a statistically significant association between KRA
 This co-occurence indicates the simultaneous presence of both mechanisms to maximize oncogenic signaling output. 
 
 
-## 2.5 Extended Oncoprint 
+### 2.5 Extended Oncoprint 
 
 The sCNA Data this part focuses on was then added onto the Oncoprint from Part 1, which captures the full cooperative picture of multi-layer analyses. 
 
 ![](../../Figures/Par25/Extended_Oncoprint.png)
 
-## 2.6 Two-Hit Mechanism
+### 2.6 Two-Hit Mechanism
 
 
 The Knudson two-hit mechanism of tumor formation predicts that the development of a tumor is triggered by the loss of function of a tumor-suppressor gene due to mutations in both alleles of the gen or a mutation on one allele and the loss of the other allele. 
@@ -53,16 +53,16 @@ The Knudson two-hit mechanism of tumor formation predicts that the development o
 
 ![](../../Figures/Part2/Two_Hit_Mechanism.png)
 
-All three major tumor-supressor genes, CDNK2A, TP53, SMAD4 showed significant biallelic inactivation consistent with the two-hit model. 
+All three major tumor-supressor genes (TP53,CDNK2A, SMAD4) showed significant biallelic inactivation consistent with the two-hit model. 
 
 
-## 2.7 Clinical Correlations 
+### 2.7 Clinical Correlations 
 
 Based on the calculation of distinct oncology markers in prior steps, the following analyses evaluated the correlations between CIN (chromosomal instability), TMB (Tumor mutation burden), aneuploidy (abnormal number of chromosomes), FGA (Fraction of genome altered) and survival probability to establish a comprehensive profile of genomic instability.  
 
 
 
-### Correlation of FGA and Aneuploidy score/ TMB 
+#### Correlation of FGA and Aneuploidy score/ TMB 
 
 
 
@@ -74,9 +74,9 @@ Based on the calculation of distinct oncology markers in prior steps, the follow
 The strong correlations of FGA with both aneuploidy and TMB reveal a highly synchronized landscape of genomic instability, consistent with underlying genome maintenance defects.  
 
 
-### Kaplan-Meier Plot  
+#### Kaplan-Meier Plot  
 
-To conclude, CIN was then compared to survival probability of patients. Usually, lower CIN values are expected to have a slower tumor progression and better prognosis while higher CIN indicates aggressive growth, therepy resistance and an overall lower survival. 
+To conclude, CIN was then compared to survival probability of patients. Usually, lower CIN values are expected to have a slower tumor progression and better prognosis while higher CIN indicates aggressive growth, therapy resistance and an overall lower survival. 
 
 ![](../../Figures/Part2/Kaplan_Meier_CIN.png)
 
