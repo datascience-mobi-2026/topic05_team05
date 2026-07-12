@@ -13,6 +13,7 @@ library(maftools)
 library(SummarizedExperiment)
 library(RTCGAToolbox)
 
+# Load the workspace generated during the Data Download step
 load("../../PAAD_workspace.RData")
 
 knitr::opts_chunk$set(
@@ -1204,4 +1205,13 @@ legend("bottomleft",
 ```
 High CIN seems to actually have a benefical effect on survival propabililty: unusual and not expected, but known as the CIN paradox: 
 high CIN has a negative impact on tumor fitness and elevated immune recognition
+
+
+### Saving the workspace
+
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../sCNA_Analysis_workspace.RData")
+```
 

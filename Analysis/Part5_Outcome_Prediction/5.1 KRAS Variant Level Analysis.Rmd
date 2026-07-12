@@ -13,6 +13,7 @@ library(maftools)
 library(SummarizedExperiment)
 library(RTCGAToolbox)
 
+# Load the workspace generated during the 2.0 analysis step
 load("../../sCNA_Analysis_workspace.RData")
 
 knitr::opts_chunk$set(
@@ -380,3 +381,10 @@ all of those results make sense based on published literature.
 to note: only 99 of our patients had both TPM and KRAS variant data - slimming down our statistical power 
 
 
+### Saving the workspace
+
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../KRAS_Analysis_workspace.RData")
+```

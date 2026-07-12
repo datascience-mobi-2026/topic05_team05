@@ -11,6 +11,7 @@ output:
 library(pheatmap)
 library(cluster)
 
+# Load the workspace generated during the Data Download step
 load("../../PAAD_workspace.RData")
 
 knitr::opts_chunk$set(
@@ -368,3 +369,12 @@ agreement(kmeans_2000$k3$cluster, hc_2000_k3)
 ```
 
 K-means and hierarchical clustering show increasing agreement with more HVGs, reaching 82.5% agreement at 2000 HVGs. The remaining 17.5% of patients that are assigned differently likely represent cases with mixed expression profiles between clusters. The consistent improvement with more HVGs confirms that 2000 HVGs capture the biological signal most effectively and that the identified subtype structure is mostly robust across two independent clustering methods.
+
+
+### Saving the workspace
+
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../Clustering_Methods_workspace.RData")
+```

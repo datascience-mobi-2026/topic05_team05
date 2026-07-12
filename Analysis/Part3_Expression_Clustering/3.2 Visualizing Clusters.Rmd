@@ -13,6 +13,7 @@ library(ggplot2) # enables automatic legends and flexible visualization of multi
 library(umap)
 library(pheatmap)
 
+# Load the workspace generated during the 3.1 analysis step
 load("../../Clustering_Methods_workspace.RData")
 
 knitr::opts_chunk$set(
@@ -394,3 +395,12 @@ pheatmap(log2_tpm_2000_scaled,
 ```
 
 The expression heatmaps reveal that cluster 3 is enriched for Classical/Progenitor patients. Driver gene mutations and clinical variables show no strong cluster-specific enrichment, suggesting that the identified clusters primarily reflect transcriptional subtype differences rather than mutational or clinical features.
+
+
+### Saving the workspace
+
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../Visualizing_Clusters_workspace.RData")
+```

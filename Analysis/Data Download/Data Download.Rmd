@@ -1,8 +1,10 @@
 ---
 title: "TCGA-PAAD: Data Download"
+author: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
 output: html_document
-date: "2026-05-03"
 ---
+
+Please make sure that this document is executed before running any of the subsequent analysis .Rmd files. Most of these data download chunks are set to eval = FALSE because processing the datasets is computationally intensive and time-consuming. Therefore, these code chunks must be executed manually in the order in which they appear to generate all required data objects.
 
 ## Installing the packages via BiocManager
 
@@ -118,9 +120,11 @@ tpm_matrix <- assay(data_se, "tpm_unstrand")
 sample_metadata <- colData(data_se)
 ```
 
-## Saving of the workspace
+## Saving the workspace
 
-```{r save_workspace, eval=FALSE}
-save.image("paad_workspace.RData")
+After all datasets have been downloaded and prepared, the R environment is saved as a local .RData file. This allows all processed data objects to be loaded directly in the subsequent analysis documents without repeating this download file. Since these workspace files are very large, they are excluded from the GitHub repository via the .gitignore file and must therefore be generated locally before running the remaining analysis .Rmd files. o ensure that the workspace is saved in the correct location, please set the working directory to the root folder of the cloned repository (topic05_team05) before executing this document.
+
+```{r save_workspace, include=FALSE}
+save.image("PAAD_workspace.RData")
 ```
 

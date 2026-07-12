@@ -13,6 +13,7 @@ library(maftools)
 library(SummarizedExperiment)
 library(RTCGAToolbox)
 
+# Load the workspace generated during the 5.1 analysis step
 load("../../KRAS_Analysis_workspace.RData")
 
 knitr::opts_chunk$set(
@@ -311,4 +312,13 @@ since the sample size is small (4 driver genes) running an standard p value test
 
 # To conclude, one should choose to use the 2000 Highly variable genes (TOP 2000)
 since its preserves the core biological signal way better, leaving out noise and not overfitting (eg. Smad4 results)
+
+
+### Saving the workspace
+
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../Supervised_Integration_workspace.RData")
+```
 

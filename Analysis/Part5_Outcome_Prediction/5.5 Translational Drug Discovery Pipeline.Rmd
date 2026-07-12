@@ -13,6 +13,7 @@ library(maftools)
 library(SummarizedExperiment)
 library(RTCGAToolbox)
 
+# Load the workspace generated during the 5.4 analysis step
 load("../../NMF_Analysis_workspace.RData")
 
 knitr::opts_chunk$set(

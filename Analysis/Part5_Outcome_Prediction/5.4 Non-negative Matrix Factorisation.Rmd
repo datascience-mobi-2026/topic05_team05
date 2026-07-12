@@ -13,6 +13,7 @@ library(maftools)
 library(SummarizedExperiment)
 library(RTCGAToolbox)
 
+# Load the workspace generated during the 5.3 analysis step
 load("../../Supervised_Integration_workspace.RData")
 
 knitr::opts_chunk$set(
@@ -869,4 +870,13 @@ Crucially, our NMF decomposition pipeline demonstrated an expanded, more in dept
 In our initial global survival modeling, our 5-component structure yielded a highly significant clinical survival benefit separating the cohorts, characterized by a long-term plateau for C1 and a rapid survival collapse for C5. To evaluate the robustness of these findings, we performed a clinical sensitivity stress test by completely dropping the C1 population. Following this removal, the distinctions between the remaining four components remained profoundly significant, confirming that distinct genomic profiles are a distinct feature of these groups.
 
 However, the statistical significance of the clinical survival differences completely collapsed. This indicates that the macro-level clinical survival significance identified in the full cohort was entirely driven by the favorable prognosis of the neuroendocrine outgroup (C1). 
+
+
+### Saving the workspace
+
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../NMF_Analysis_workspace.RData")
+```
 

@@ -13,6 +13,7 @@ library(ggplot2)
 library(ggrepel) # for non-overlapping gene labels (in the volcano plots)
 library(pheatmap)
 
+# Load the workspace generated during the 3.2 analysis step
 load("../../Visualizing_Clusters_workspace.RData")
 
 knitr::opts_chunk$set(
