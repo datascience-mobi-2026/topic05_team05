@@ -4,14 +4,16 @@ output: html_document
 date: "2026-05-24"
 ---
 
-## Cohort-wide mutation consequence breakdown
 ```{r}
 library(dplyr)
 library(ggplot2)
+library(tidyr)
 
 df <- maf@data
 
-# Keeps only the consequence classes we care about
+
+### Cohort-wide mutation consequence breakdown
+
 df_cons <- df %>%
   mutate(Variant_Classification = factor(
     Variant_Classification,
@@ -28,12 +30,10 @@ df_cons <- df %>%
   )) %>%
   filter(!is.na(Variant_Classification))
 
-# Cohort-wide counts
 cohort_consequence <- df_cons %>%
   count(Variant_Classification, name = "n_mutations") %>%
   mutate(freq = n_mutations / sum(n_mutations) * 100)
 
-# Barplot: cohort-wide summary
 ggplot(cohort_consequence, aes(
   x = Variant_Classification,
   y = n_mutations
@@ -47,15 +47,21 @@ ggplot(cohort_consequence, aes(
   ) +
   theme_minimal(base_size = 14)
 
+
+### Interpretation
+# Missense mutations dominate the cohort, far exceeding all other mutation types.
+# Truncating mutations (nonsense, frameshift, splice) appear at lower but still relevant frequencies.
+# This distribution reflects typical SNV-driven mutational processes in PAAD.
+# Overall, the plot shows a mutation landscape strongly shaped by missense events.
 ```
 
-## Stacked bar chart per patient
+
 ```{r}
-# Count mutations per patient × consequence class
+### Stacked bar chart per patient
+
 per_patient_consequence <- df_cons %>%
   count(Tumor_Sample_Barcode, Variant_Classification, name = "n_mutations")
 
-# Stacked bar per patient
 ggplot(per_patient_consequence, aes(
   x = Tumor_Sample_Barcode,
   y = n_mutations,
@@ -69,25 +75,28 @@ ggplot(per_patient_consequence, aes(
     fill = "Consequence"
   ) +
   theme_minimal(base_size = 12) +
-  theme(
-    axis.text.x = element_blank(),
-    axis.ticks.x = element_blank()
-  )
+  theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
+
+### Interpretation
+# One patient shows an extreme hypermutator phenotype, dominated by missense mutations.
+# Most other patients carry relatively few mutations across consequence classes.
+# The plot highlights strong inter-patient heterogeneity in mutational burden.
+# This variability suggests distinct biological backgrounds or repair deficiencies.
 ```
-## Due to hypermutator, new bar chart per patient
+
+
 ```{r}
-# Identify the hypermutator patient
+### Hypermutator-excluded stacked bar chart
+
 hypermutator_id <- per_patient_consequence %>%
   group_by(Tumor_Sample_Barcode) %>%
   summarise(total_mut = sum(n_mutations)) %>%
   filter(total_mut > 10000) %>%
   pull(Tumor_Sample_Barcode)
 
-# Create a filtered dataset without the patient
 per_patient_consequence_filtered <- per_patient_consequence %>%
   filter(!Tumor_Sample_Barcode %in% hypermutator_id)
 
-# Plot the stacked bar chart again, now excluding the hypermutator
 ggplot(per_patient_consequence_filtered, aes(
   x = Tumor_Sample_Barcode,
   y = n_mutations,
@@ -101,16 +110,20 @@ ggplot(per_patient_consequence_filtered, aes(
     fill = "Consequence"
   ) +
   theme_minimal(base_size = 12) +
-  theme(
-    axis.text.x = element_blank(),
-    axis.ticks.x = element_blank()
-  )
+  theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
+
+
+### Interpretation
+# Removing the hypermutator reveals the typical mutation burden distribution across patients.
+# Missense mutations remain the most common consequence type.
+# The cohort shows moderate variability but no extreme outliers.
+# This filtered view better represents the majority of PAAD tumors.
 ```
 
 
-## SNVs vs Indels
 ```{r}
-# Collapse Variant_Type into SNV vs Indel
+### SNVs vs Indels
+
 snv_indel <- df %>%
   mutate(
     SNV_Indel = case_when(
@@ -122,7 +135,6 @@ snv_indel <- df %>%
   count(SNV_Indel, name = "n_mutations") %>%
   mutate(freq = n_mutations / sum(n_mutations) * 100)
 
-# Barplot SNV vs Indel
 ggplot(snv_indel, aes(
   x = SNV_Indel,
   y = n_mutations,
@@ -136,11 +148,19 @@ ggplot(snv_indel, aes(
   ) +
   theme_minimal(base_size = 14) +
   scale_fill_manual(values = c("SNV" = "blue", "Indel" = "red", "Other" = "grey"))
+
+
+### Interpretation
+# SNVs vastly outnumber indels in the PAAD cohort.
+# This imbalance is typical for solid tumors dominated by point mutations.
+# Indels represent a smaller but biologically relevant subset.
+# The plot clearly shows the SNV-driven nature of PAAD mutagenesis.
 ```
 
-## Frameshift vs In-Frame Indels
+
 ```{r}
-# Focus on indels only
+### Frameshift vs In-frame Indels
+
 indels <- df %>%
   filter(Variant_Type %in% c("INS", "DEL"))
 
@@ -155,7 +175,6 @@ indel_class <- indels %>%
   count(Indel_Class, name = "n_mutations") %>%
   mutate(freq = n_mutations / sum(n_mutations) * 100)
 
-# Barplot: frameshift vs in-frame
 ggplot(indel_class, aes(
   x = Indel_Class,
   y = n_mutations,
@@ -173,5 +192,12 @@ ggplot(indel_class, aes(
     "In-frame" = "green",
     "Other" = "grey"
   ))
+
+
+### Interpretation
+# Frameshift indels are far more common than in-frame indels.
+# This suggests strong disruption of coding sequences in PAAD tumors.
+# In-frame indels occur less frequently and likely have milder functional effects.
+# The plot highlights the dominance of frameshift events among indels.
 ```
 

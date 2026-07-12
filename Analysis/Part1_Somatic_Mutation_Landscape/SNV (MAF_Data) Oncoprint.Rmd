@@ -6,32 +6,35 @@ date: "2026-05-12"
 
 ```{r}
 library(maftools)
+
+# Read the MAF file and convert it into a structured MAF object.
 maf <- read.maf(maf_data)
 
-# Definiert eine Funktion namens oncoprint_all_genes
+# Function that generates an oncoprint for the top mutated genes.
 oncoprint_all_genes <- function(maf_object, top = 30) {
   
-  # Erzeugt eine Tabelle mit jedem Gen im Datensatz und wie häufig es mutiert ist
+  # Create a gene-level mutation summary.
   gene_summary <- maftools::getGeneSummary(maf_object)
-  # Nimmt das am häufigsten mutierte Gen
+  
+  # Select the top mutated genes.
   top_genes <- head(gene_summary$Hugo_Symbol, top)
   
-  # Oncoprint erzeugen aus maf_object
+  # Draw the oncoplot using the selected genes.
   maftools::oncoplot(
     maf = maf_object,
-    # Gene die im Oncoprint angezeigt werden
     genes = top_genes,
-    # Patienten ohne Mutationen werden ausgeblendet
     removeNonMutated = TRUE,
-    # Sortiert die Patienten nach Mutationsmuster
     sortByAnnotation = TRUE,
-    # Zeichnet einen Transitions/Transversions Plot
     draw_titv = TRUE,
-    # Zeigt die Patientennamen nicht als Text
     showTumorSampleBarcodes = FALSE
   )
 }
-# Druckt den Oncoprint aus
+
+# Generate the oncoprint.
 oncoprint_all_genes(maf)
+
+
+
+### Interpretation: The oncoprint shows that most patients in the cohort carry mutations in the top 30 genes, with 145 out of 173 samples displaying at least one alteration. KRAS and TP53 stand out as the most frequently mutated genes, reflecting their well‑known roles as major cancer drivers. The waterfall pattern highlights the heterogeneity of the cohort, with highly mutated tumors clustering on the left and mutation‑poor samples on the right. The mutation types are dominated by missense events, while frameshift and nonsense mutations appear mainly in tumor suppressor genes. The Ti/Tv plot suggests a mutation spectrum typical of endogenous processes, and the TMB distribution reveals a mix of low‑ and high‑burden tumors across the dataset.
 ```
 

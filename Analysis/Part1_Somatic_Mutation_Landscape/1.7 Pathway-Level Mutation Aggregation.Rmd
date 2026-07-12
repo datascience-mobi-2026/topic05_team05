@@ -144,6 +144,8 @@ Heatmap(
     labels = c("No", "Yes")
   )
 )
+
+### Interpretation: The heatmap shows that several cancer‑related pathways are frequently altered across patients, with the highest rates observed in broad oncogenic programs such as Pathways in cancer, MAPK signaling, and PI3K‑Akt signaling. More specific pathways, including Pancreatic cancer, Apoptosis, and Proteoglycans in cancer, also show recurrent alterations, indicating shared molecular disruptions across tumors. In contrast, infection‑related pathways (e.g., HPV infection, HTLV‑1 infection) appear altered mainly because they contain genes commonly mutated in cancer, not because of true viral involvement. Overall, the pattern reflects widespread activation of canonical cancer pathways in PAAD.
 ```
 
 ## Barplot of most mutated pathways

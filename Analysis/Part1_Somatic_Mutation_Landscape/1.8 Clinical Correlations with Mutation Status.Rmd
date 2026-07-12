@@ -103,6 +103,8 @@ for (gene in driver_genes) {
 
 ## Survival analysis based on TPM expression
 ```{r}
+library(survival)
+
 # Create OS_time and OS_event from days_to_death + vital_status
 combined_tpm_clin_df$OS_time <- combined_tpm_clin_df$days_to_death
 

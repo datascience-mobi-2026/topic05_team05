@@ -5,22 +5,21 @@ date: "2026-05-24"
 ---
 
 ```{r}
-df <- maf@data
-```
-
-```{r}
 library(dplyr)
 library(ggplot2)
+
+# Extract mutation-level data from MAF object
+df <- maf@data
 
 # Count total mutations per patient
 tmb_df <- df %>%
   count(Tumor_Sample_Barcode, name = "total_mutations")
 
-# Compute TMB (mutations per megabase, because exome is about 38 Mb we divide by that)
+# Compute TMB as mutations per megabase (exome ≈ 38 Mb)
 tmb_df <- tmb_df %>%
   mutate(TMB = total_mutations / 38)
 
-# Plot TMB distribution
+# Plot full TMB distribution including hypermutators
 ggplot(tmb_df, aes(x = TMB)) +
   geom_histogram(bins = 30, fill = "blue", color = "black") +
   labs(
@@ -30,18 +29,31 @@ ggplot(tmb_df, aes(x = TMB)) +
   ) +
   theme_minimal(base_size = 14)
 
-# Identify hypermutators (literature: >10 mut/Mb)
+# Interpretation:
+# Most PAAD patients show very low TMB values clustered around 0–1 mut/Mb.
+# Only one patient displays an extremely high TMB, representing a hypermutator phenotype.
+# This confirms that PAAD is a low-mutation cancer type with rare hypermutated cases.
+```
+
+
+```{r}
+# Identify hypermutators (>10 mut/Mb according to literature)
 hypermutators <- tmb_df %>%
   filter(TMB > 10)
 
+# Count number of hypermutators
 n_hyper <- nrow(hypermutators)
+
+# Count total number of patients
 n_total <- nrow(tmb_df)
 
-# Proportion of hypermutators
+# Compute proportion of hypermutators
 prop_hyper <- n_hyper / n_total
+
+# Print proportion
 prop_hyper
 
-# Proportion test (Null hypothesis: 5% hypermutators expected)
+# Perform proportion test (null hypothesis: 5% hypermutators expected)
 prop.test(
   x = n_hyper,
   n = n_total,
@@ -49,26 +61,11 @@ prop.test(
   alternative = "greater"
 )
 
-```
-
-
-```{r}
-library(dplyr)
-library(ggplot2)
-
-# Count total mutations per patient
-tmb_df <- df %>%
-  count(Tumor_Sample_Barcode, name = "total_mutations")
-
-# Compute TMB (mutations per megabase, because exome is about 38 Mb we divide by that)
-tmb_df <- tmb_df %>%
-  mutate(TMB = total_mutations / 38)
-
-# Exclude the patient with more than 300 mutations
+# Remove hypermutators (>10 mut/Mb)
 tmb_df_filtered <- tmb_df %>%
-  filter(TMB <= 300)
+  filter(TMB <= 10)
 
-# Plot TMB distribution
+# Plot TMB distribution excluding hypermutators
 ggplot(tmb_df_filtered, aes(x = TMB)) +
   geom_histogram(bins = 30, fill = "blue", color = "black") +
   labs(
@@ -78,23 +75,9 @@ ggplot(tmb_df_filtered, aes(x = TMB)) +
   ) +
   theme_minimal(base_size = 14)
 
-# Identify hypermutators (literature: >10 mut/Mb)
-hypermutators <- tmb_df %>%
-  filter(TMB > 10)
-
-n_hyper <- nrow(hypermutators)
-n_total <- nrow(tmb_df)
-
-# Proportion of hypermutators
-prop_hyper <- n_hyper / n_total
-prop_hyper
-
-# Proportion test (Null hypothesis: 5% hypermutators expected)
-prop.test(
-  x = n_hyper,
-  n = n_total,
-  p = 0.05,
-  alternative = "greater"
-)
+# Interpretation:
+# After removing hypermutators, the TMB distribution becomes tightly concentrated around 0.5–1 mut/Mb.
+# This confirms that the cohort is uniformly low-mutated and that the extreme value was an outlier.
+# The filtered distribution reflects the typical mutational landscape of PAAD.
 ```
 

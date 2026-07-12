@@ -1,0 +1,116 @@
+---
+title: "4.5 Defining Multi-Layer Alteration Status"
+output: html_document
+date: "2026-06-04"
+---
+
+```{r}
+# Extract patient IDs from MAF - takes only the first 12 characters from the TCGA ID
+maf_patients <- substr(maf_data$Tumor_Sample_Barcode, 1, 12)
+
+# Keep only unique patient IDs
+maf_patients <- unique(maf_patients)
+
+# Extract patient IDs from GISTIC rownames - takes only the first 12 characters from the TCGA ID
+gistic_patients <- substr(rownames(gistic_df), 1, 12)
+
+# Keep only unique patient IDs
+gistic_patients <- unique(gistic_patients)
+
+# Combine both sources into one unified patient list
+patient_ids <- sort(unique(c(maf_patients, gistic_patients)))
+```
+
+
+```{r}
+# Prepare GISTIC matrix: keep only patient columns
+gistic_numeric <- gistic_allbygene[, 4:ncol(gistic_allbygene)]   # remove annotation columns
+
+# Set gene names as rownames
+rownames(gistic_numeric) <- gistic_allbygene$gene.symbol         # assign gene names
+
+# Function to build multi-layer alteration matrix
+build_multilayer_alteration_matrix <- function(maf_df, gistic_mat, genes, patients) {
+
+  # Create empty matrix
+  alt_matrix <- matrix(0, nrow = length(genes), ncol = length(patients))
+  rownames(alt_matrix) <- genes
+  colnames(alt_matrix) <- patients
+
+  for (gene in genes) {
+
+    # SNV/indel patients
+    mutated_patients <- substr(
+      maf_df$Tumor_Sample_Barcode[maf_df$Hugo_Symbol == gene],
+      1, 12
+    )
+
+    # Deep deletion patients (-2)
+    deepdel_patients <- colnames(gistic_mat)[gistic_mat[gene, ] == -2]
+    deepdel_patients <- substr(deepdel_patients, 1, 12)
+
+    # Mark SNV/indel
+    alt_matrix[gene, intersect(mutated_patients, patients)] <- 1
+
+    # Mark deep deletion
+    alt_matrix[gene, intersect(deepdel_patients, patients)] <- 1
+
+    # Double-hit
+    double_hit <- intersect(mutated_patients, deepdel_patients)
+    alt_matrix[gene, intersect(double_hit, patients)] <- 2
+  }
+
+  return(alt_matrix)
+}
+```
+
+```{r}
+# Creates of a list of the driver mutations 
+smg_genes <- c("KRAS", "TP53", "CDKN2A", "SMAD4") 
+
+# Execute the code
+alteration_matrix <- build_multilayer_alteration_matrix(
+  maf_df = maf_data,        # your mutation-level MAF
+  gistic_mat = gistic_numeric,    # your GISTIC CNA table
+  genes = smg_genes,        # your SMG list (e.g. TP53, KRAS, CDKN2A, SMAD4)
+  patients = patient_ids    # unified patient list
+)
+```
+
+### Plotting of alteration_matrix
+```{r}
+library(ComplexHeatmap)                                    # load heatmap package
+
+# Convert to numeric matrix
+alter_mat_num <- apply(alteration_matrix, 2, as.numeric)   # ensure numeric
+
+# Ensure rownames get taken over
+rownames(alter_mat_num) <- rownames(alteration_matrix)
+
+# Define color mapping
+col_fun <- c(
+  "0" = "white",                                           # intact
+  "1" = "orange",                                          # altered
+  "2" = "red"                                              # double-hit
+)
+
+# Plot with ComplexHeatmap
+Heatmap(
+  alter_mat_num,                                           # matrix to plot
+  name = "Alteration of driver mutations",                 # legend title
+  col = col_fun,                                           # color mapping
+  cluster_rows = FALSE,                                    # no clustering
+  cluster_columns = FALSE,                                 # no clustering
+  show_row_names = TRUE,                                   # shows gene names
+  show_column_names = FALSE,                               # no patient names shown
+  row_title = "Genes",                                     # row title
+  column_title = "Patients",                               # column title
+  heatmap_legend_param = list(
+    at = c(0, 1, 2),                                       # legend values
+    labels = c("Intact", "Altered", "Double-Hit")          # legend labels
+  )
+)
+
+### Interpretation: The heatmap shows that all four major PAAD driver genes—KRAS, TP53, CDKN2A, and SMAD4—are altered across a substantial fraction of patients, almost exclusively through single‑hit events (SNVs or deep deletions). No double‑hit cases are observed, indicating that while these drivers are frequently disrupted, they typically occur through a single genomic mechanism per gene. The pattern reflects the characteristic PAAD landscape, where KRAS activation and TP53 loss dominate, with CDKN2A and SMAD4 contributing additional tumor‑suppressor disruption in subsets of tumors.
+```
+

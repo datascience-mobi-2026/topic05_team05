@@ -7,7 +7,10 @@ date: "2026-06-21"
 ```{r}
 my_oncoprint <- function(maf_df, top_n = 30) {
 
-  # Define mutation types and assign simple colors
+  maf_df$Hugo_Symbol <- as.character(maf_df$Hugo_Symbol)
+  maf_df$Tumor_Sample_Barcode <- as.character(maf_df$Tumor_Sample_Barcode)
+  maf_df$Variant_Classification <- as.character(maf_df$Variant_Classification)
+
   mutation_colors <- c(
     "Missense_Mutation" = "blue",
     "Nonsense_Mutation" = "red",
@@ -19,105 +22,84 @@ my_oncoprint <- function(maf_df, top_n = 30) {
     "Multi_Hit"         = "black"
   )
 
-  # Count how often each gene appears and select the top N
   gene_counts <- table(maf_df$Hugo_Symbol)
   top_genes <- names(sort(gene_counts, decreasing = TRUE))[1:top_n]
-
-  # Extract all unique sample IDs
   samples <- unique(maf_df$Tumor_Sample_Barcode)
 
-  # Create empty matrix
   mat <- matrix(NA, nrow = length(top_genes), ncol = length(samples))
   rownames(mat) <- top_genes
   colnames(mat) <- samples
 
-  # Fill matrix with mutation types, detect multi-hits
   for (i in seq_len(nrow(maf_df))) {
     gene <- maf_df$Hugo_Symbol[i]
     sample <- maf_df$Tumor_Sample_Barcode[i]
     mut <- maf_df$Variant_Classification[i]
-  
-    if (gene %in% top_genes) {
-  
-      # Wenn schon eine Mutation existiert → Multi-Hit
-      if (!is.na(mat[gene, sample])) {
-        mat[gene, sample] <- "Multi_Hit"
-      } else {
-        mat[gene, sample] <- mut
-      }
+
+    if (gene %in% rownames(mat) && sample %in% colnames(mat)) {
+      mat[gene, sample] <- if (!is.na(mat[gene, sample])) "Multi_Hit" else mut
     }
   }
 
-  # --- Sort genes by number of patients mutated ---
   gene_patient_counts <- rowSums(!is.na(mat))
-  sorted_genes <- names(sort(gene_patient_counts, decreasing = TRUE))
-  mat <- mat[sorted_genes, ]
-
-  # --- Invert rows so top = most mutated genes ---
+  mat <- mat[names(sort(gene_patient_counts, decreasing = TRUE)), ]
   mat <- mat[nrow(mat):1, ]
 
-  # --- TRUE waterfall sorting of samples ---
-  # Sort patients by mutation status in gene order
-  gene_order <- rownames(mat)
-  sample_order <- samples
-
-  for (g in gene_order) {
+  sample_order <- colnames(mat)
+  for (g in rownames(mat)) {
     mutated <- !is.na(mat[g, sample_order])
     sample_order <- c(sample_order[mutated], sample_order[!mutated])
   }
-
   mat <- mat[, sample_order]
 
-  # --- Compute TMB (mutations per patient) ---
-  tmb <- colSums(!is.na(mat))
+  tmb_df <- maf_df %>% count(Tumor_Sample_Barcode)
+  tmb <- tmb_df$n[match(sample_order, tmb_df$Tumor_Sample_Barcode)]
 
-  # --- Compute gene mutation percentages ---
   gene_pct <- rowSums(!is.na(mat)) / ncol(mat) * 100
 
-  # --- 2x2 Layout ---
-  layout(matrix(c(1,2,
-                  3,4), nrow = 2, byrow = TRUE),
-         heights = c(1.2, 4),
-         widths  = c(4, 1.8))
+  n_patients <- length(unique(maf_df$Tumor_Sample_Barcode))
+  n_altered <- sum(colSums(!is.na(mat)) > 0)
+  pct_altered <- round(n_altered / n_patients * 100, 1)
+  title_text <- paste0("Altered in ", n_altered, " (", pct_altered, "%) of ", n_patients, " Patients")
 
-  
-  ###############################################
-  ### PANEL 1: TMB (oben links)
-  ###############################################
-  # exakt gleiche linke/rechte Margins wie Oncoprint
-  par(mar = c(3, 10, 2, 2))
-  
-  plot(1, type="n",
-       xlim=c(0, ncol(mat)), ylim=c(0, max(tmb)),
-       xlab="", ylab="TMB", xaxt="n", yaxt="n")
-  
-  axis(2, las=1)
-  
-  for (i in seq_along(tmb)) {
-    rect(i-1, 0, i, tmb[i], col="#4C9BE8", border=NA)
-  }
-  
-  ###############################################
-  ### PANEL 2: LEGEND (oben rechts)
-  ###############################################
-  par(mar = c(1, 1, 1, 1), xpd = TRUE)
+  ### CORRECT PANEL ORDER
+  layout(matrix(c(
+    1, 1,
+    2, 3,
+    4, 5
+  ), nrow = 3, byrow = TRUE),
+  heights = c(1.2, 2.5, 6),
+  widths  = c(5, 2))
+
+  ### TITLE
+  par(mar = c(0, 0, 3, 0))
   plot.new()
-  
-  legend("right",
+  text(0.5, 0.5, title_text, cex = 2, font = 2)
+
+  ### TMB
+  par(mar = c(4, 8, 3, 2))
+  plot(1, type="n",
+       xlim=c(0, length(tmb)),
+       ylim=c(0, max(tmb) * 1.05),
+       xlab="", ylab="TMB", xaxt="n", yaxt="n")
+  axis(2, las=1)
+  for (i in seq_along(tmb)) rect(i-1, 0, i, tmb[i], col="#4C9BE8", border=NA)
+
+  ### LEGEND
+  par(mar = c(2, 2, 2, 2), xpd = TRUE)
+  plot.new()
+  legend("center",
          legend = names(mutation_colors),
          fill = mutation_colors,
-         cex = 0.55,
-         ncol = 2,
+         cex = 0.7,
+         ncol = 1,
          bty = "n")
-  
-  ###############################################
-  ### PANEL 3: Oncoprint (unten links)
-  ###############################################
-  par(mar = c(5, 10, 2, 2))
+
+  ### ONCOPRINT
+  par(mar = c(6, 12, 3, 2))   # bigger left margin
   plot(1, type="n",
-       xlim=c(0, ncol(mat)), ylim=c(0, nrow(mat)),
-       xaxt="n", yaxt="n", xlab="", ylab="Genes")
-  
+       xlim=c(0, ncol(mat)),
+       ylim=c(0, nrow(mat)),
+       xaxt="n", yaxt="n", xlab="", ylab="")
   for (r in seq_len(nrow(mat))) {
     for (c in seq_len(ncol(mat))) {
       mut <- mat[r,c]
@@ -125,393 +107,29 @@ my_oncoprint <- function(maf_df, top_n = 30) {
       rect(c-1, r-1, c, r, col=col, border="grey90")
     }
   }
-  
   axis(2, at=seq_len(nrow(mat))-0.5, labels=rownames(mat), las=2)
-  mtext("Patients", side=1, line=2)
-  
-  ###############################################
-  ### PANEL 4: Gene % (unten rechts)
-  ###############################################
-  # gleiche obere/untere Margins wie Oncoprint → perfekte Alignment
-  # linke Margin kleiner, aber groß genug für Labels
-  par(mar = c(5, 6, 2, 2))
-  
+  mtext("Genes", side=2, line=8, cex=1.2)
+  mtext("Patients", side=1, line=3)
+
+  ### GENE % MUTATED
+  par(mar = c(6, 4, 3, 2))
   plot(1, type="n",
-       xlim=c(0, max(gene_pct)), ylim=c(0, nrow(mat)),
+       xlim=c(0, max(gene_pct)),
+       ylim=c(0, nrow(mat)),
        xlab="% patients mutated", ylab="", xaxt="n", yaxt="n")
-  
   axis(1, las=1)
   axis(2, at=seq_len(nrow(mat))-0.5, labels=rownames(mat), las=2)
-  
-  for (i in seq_len(nrow(mat))) {
-    rect(0, i-1, gene_pct[i], i, col="#E89B4C", border=NA)
-  }
-  
+  for (i in seq_len(nrow(mat))) rect(0, i-1, gene_pct[i], i, col="#E89B4C", border=NA)
   mtext("% patients mutated", side=3, line=1, cex=1)
 }
 
-# Print oncoprint
-my_oncoprint(maf_data, top_n = 30)
+### Render Oncoprint into a PDF (no margin errors)
+
+pdf("oncoprint.pdf", width = 18, height = 12)   # big canvas
+
+my_oncoprint(df, top_n = 30)
+
+dev.off()
+
+### Interpretation: The oncoprint shows that KRAS and TP53 are the most frequently mutated genes, clearly dominating the mutation landscape of the cohort. The waterfall sorting reveals strong heterogeneity among patients, with some tumors carrying many mutations while others show only a few. Missense mutations are the most common, while multi-hit events indicate repeated targeting of specific genes. The TMB panel highlights substantial variation in mutation burden, suggesting different biological backgrounds or repair deficiencies across samples.
 ```
-
-```{r}
-############################################################
-### SETTINGS
-############################################################
-
-top_n <- 30                     # Number of top mutated genes to display in the Oncoprint
-panel_mb <- 38                  # Size of the sequencing panel in megabases (for true TMB calculation)
-
-############################################################
-### LOAD & PREPARE MAF DATA
-############################################################
-
-maf_df <- maf@data              # Extract the mutation table from the maftools MAF S4 object
-
-# Normalize TCGA sample IDs to 12 characters (TCGA barcode standard)
-maf_df$Tumor_Sample_Barcode <- substr(maf_df$Tumor_Sample_Barcode, 1, 12)
-
-############################################################
-### SELECT TOP N MUTATED GENES
-############################################################
-
-# Count mutations per gene and select the top N most frequently mutated genes
-top_genes <- names(sort(table(maf_df$Hugo_Symbol), decreasing = TRUE))[1:top_n]
-
-############################################################
-### INITIALIZE ONCOPRINT MATRIX
-############################################################
-
-samples <- unique(maf_df$Tumor_Sample_Barcode)   # All unique patient/sample IDs
-samples <- substr(samples, 1, 12)                # Normalize sample IDs again for safety
-
-# Create an empty matrix with genes as rows and samples as columns
-mat <- matrix(NA, nrow = length(top_genes), ncol = length(samples),
-              dimnames = list(top_genes, samples))
-
-############################################################
-### FILL MATRIX WITH MUTATIONS + MULTI-HIT DETECTION
-############################################################
-
-for (i in seq_len(nrow(maf_df))) {               # Loop through all mutations in the MAF
-  gene <- maf_df$Hugo_Symbol[i]                 # Extract gene name
-  sample <- maf_df$Tumor_Sample_Barcode[i]      # Extract sample ID
-  mut <- maf_df$Variant_Classification[i]       # Extract mutation type
-
-  if (!(gene %in% top_genes)) next              # Skip genes not in the top N
-  if (!(sample %in% colnames(mat))) next        # Skip samples not in the matrix
-
-  # If a mutation already exists → mark as MULTI_HIT
-  if (!is.na(mat[gene, sample])) {
-    mat[gene, sample] <- "MULTI_HIT"
-  } else {
-    mat[gene, sample] <- mut                    # Otherwise store the mutation type
-  }
-}
-
-############################################################
-### DEFINE COLORS FOR MUTATION TYPES
-############################################################
-
-mutation_colors <- c(
-  "Missense_Mutation" = "#4C9BE8",
-  "Nonsense_Mutation" = "#E84C4C",
-  "Frame_Shift_Del"   = "#FFD447",
-  "Frame_Shift_Ins"   = "#6BCB77",
-  "In_Frame_Del"      = "#9D4EDD",
-  "In_Frame_Ins"      = "#F8961E",
-  "Splice_Site"       = "#577590",
-  "MULTI_HIT"         = "black"                 # Multi-hit mutations shown in black
-)
-
-############################################################
-### TRUE TMB CALCULATION (Mutations per Megabase)
-############################################################
-
-# Count all mutations per patient (not only top genes)
-total_mut <- table(maf_df$Tumor_Sample_Barcode)
-
-# Compute true TMB = total mutations / panel size in Mb
-tmb_real <- total_mut / panel_mb
-
-############################################################
-### GENE MUTATION FREQUENCY (% of patients mutated)
-############################################################
-
-gene_pct <- rowSums(!is.na(mat)) / ncol(mat) * 100
-
-############################################################
-### DEFINE 2×2 PLOT LAYOUT
-############################################################
-
-layout(matrix(c(1,2,
-                3,4), nrow = 2, byrow = TRUE),
-       heights = c(1.2, 4),      # Top row smaller, bottom row larger
-       widths  = c(4, 1.8))      # Left column wider than right column
-
-############################################################
-### PANEL 1 — TRUE TMB BARPLOT (TOP LEFT)
-############################################################
-
-par(mar = c(3, 10, 2, 2))        # Margins aligned with Oncoprint for perfect vertical alignment
-
-plot(1, type="n",                # Create empty plot with correct coordinate system
-     xlim=c(0, length(samples)),
-     ylim=c(0, max(tmb_real)),
-     xlab="", ylab="TMB (Mut/Mb)", xaxt="n", yaxt="n")
-
-axis(2, las=1)                   # Draw Y-axis with horizontal labels
-
-# Draw TMB bars aligned exactly with Oncoprint columns
-for (i in seq_along(samples)) {
-  rect(i-1, 0, i, tmb_real[i], col="#4C9BE8", border=NA)
-}
-
-############################################################
-### PANEL 2 — LEGEND (TOP RIGHT)
-############################################################
-
-par(mar = c(1, 1, 1, 1), xpd = TRUE)   # Small margins + allow drawing outside plot region
-plot.new()
-
-legend("right",                         # Place legend on the right side
-       legend = names(mutation_colors),
-       fill = mutation_colors,
-       cex = 0.55,                      # Smaller text size
-       ncol = 2,                        # Two-column legend layout
-       bty = "n")                       # No box around legend
-
-############################################################
-### PANEL 3 — ONCOPRINT (BOTTOM LEFT)
-############################################################
-
-par(mar = c(5, 10, 2, 2))               # Large left margin for gene labels
-
-plot(1, type="n",
-     xlim=c(0, ncol(mat)), ylim=c(0, nrow(mat)),
-     xaxt="n", yaxt="n", xlab="", ylab="Genes")
-
-# Draw mutation rectangles
-for (r in seq_len(nrow(mat))) {
-  for (c in seq_len(ncol(mat))) {
-    mut <- mat[r,c]
-    col <- if (!is.na(mut)) mutation_colors[mut] else "white"
-    rect(c-1, r-1, c, r, col=col, border="grey90")
-  }
-}
-
-axis(2, at=seq_len(nrow(mat))-0.5, labels=rownames(mat), las=2)   # Gene labels
-mtext("Patients", side=1, line=2)                                # X-axis title
-
-############################################################
-### PANEL 4 — GENE MUTATION FREQUENCY (BOTTOM RIGHT)
-############################################################
-
-par(mar = c(5, 6, 2, 2))               # Slightly smaller left margin than Oncoprint
-
-plot(1, type="n",
-     xlim=c(0, max(gene_pct)), ylim=c(0, nrow(mat)),
-     xlab="% patients mutated", ylab="", xaxt="n", yaxt="n")
-
-axis(1, las=1)                         # X-axis labels
-axis(2, at=seq_len(nrow(mat))-0.5, labels=rownames(mat), las=2)   # Gene labels
-
-# Draw horizontal bars for mutation frequency
-for (i in seq_len(nrow(mat))) {
-  rect(0, i-1, gene_pct[i], i, col="#F8961E", border=NA)
-}
-
-mtext("% patients mutated", side=3, line=1, cex=1)                # Title above plot
-
-# Print oncoprint
-my_oncoprint(maf_data, top_n = 30)
-```
-
-```{r}
-############################################################
-### SETTINGS
-############################################################
-
-top_n <- 30                     # Number of top mutated genes to display
-panel_mb <- 38                  # Panel size in Mb (for true TMB calculation)
-
-############################################################
-### LOAD & PREPARE MAF DATA
-############################################################
-
-maf_df <- maf@data              # Extract mutation table from MAF object
-
-# Normalize TCGA sample IDs to 12 characters
-maf_df$Tumor_Sample_Barcode <- substr(maf_df$Tumor_Sample_Barcode, 1, 12)
-
-############################################################
-### SELECT TOP N MUTATED GENES
-############################################################
-
-top_genes <- names(sort(table(maf_df$Hugo_Symbol), decreasing = TRUE))[1:top_n]
-
-############################################################
-### INITIALIZE ONCOPRINT MATRIX
-############################################################
-
-samples <- unique(maf_df$Tumor_Sample_Barcode)
-samples <- substr(samples, 1, 12)
-
-mat <- matrix(NA, nrow = length(top_genes), ncol = length(samples),
-              dimnames = list(top_genes, samples))
-
-############################################################
-### FILL MATRIX + MULTI-HIT DETECTION
-############################################################
-
-for (i in seq_len(nrow(maf_df))) {
-  gene <- maf_df$Hugo_Symbol[i]
-  sample <- maf_df$Tumor_Sample_Barcode[i]
-  mut <- maf_df$Variant_Classification[i]
-
-  if (!(gene %in% top_genes)) next
-  if (!(sample %in% colnames(mat))) next
-
-  if (!is.na(mat[gene, sample])) {
-    mat[gene, sample] <- "MULTI_HIT"
-  } else {
-    mat[gene, sample] <- mut
-  }
-}
-
-############################################################
-### COLORS
-############################################################
-
-mutation_colors <- c(
-  "Missense_Mutation" = "#4C9BE8",
-  "Nonsense_Mutation" = "#E84C4C",
-  "Frame_Shift_Del"   = "#FFD447",
-  "Frame_Shift_Ins"   = "#6BCB77",
-  "In_Frame_Del"      = "#9D4EDD",
-  "In_Frame_Ins"      = "#F8961E",
-  "Splice_Site"       = "#577590",
-  "MULTI_HIT"         = "black"
-)
-
-############################################################
-### TRUE TMB (Mut/Mb)
-############################################################
-
-total_mut <- table(maf_df$Tumor_Sample_Barcode)   # All mutations per patient
-tmb_real <- total_mut / panel_mb                  # True TMB = mutations per Mb
-
-############################################################
-### GENE MUTATION FREQUENCY
-############################################################
-
-gene_pct <- rowSums(!is.na(mat)) / ncol(mat) * 100
-
-############################################################
-
-# Reset all graphics devices
-while (!is.null(dev.list())) dev.off()
-
-# Reset plotting parameters
-par(mfrow = c(1,1))
-par(mar = c(4, 4, 2, 1))
-
-# Make sure your RStudio plot window is large enough
-
-
-############################################################
-### LAYOUT (NO TITLE PANEL)
-############################################################
-
-layout(matrix(c(
-  1, 2,   # TMB + Legend
-  3, 4    # Oncoprint + Gene %
-), nrow = 2, byrow = TRUE),
-heights = c(1.5, 4),
-widths  = c(4, 1.8))
-
-############################################################
-### PANEL 1 — TRUE TMB (TOP LEFT)
-############################################################
-
-par(mar = c(6, 10, 2, 2))   # Extra top margin for the title
-
-plot(1, type="n",
-     xlim=c(0, length(samples)),
-     ylim=c(0, max(tmb_real)),
-     xlab="", ylab="TMB (Mut/Mb)", xaxt="n", yaxt="n")
-
-axis(2, las=1)
-
-for (i in seq_along(samples)) {
-  rect(i-1, 0, i, tmb_real[i], col="#4C9BE8", border=NA)
-}
-
-# ---- TITLE ABOVE TMB ----
-altered_samples <- sum(colSums(!is.na(mat)) > 0)
-total_samples <- length(samples)
-altered_pct <- round(altered_samples / total_samples * 100, 1)
-
-mtext(
-  paste0("Altered in ", altered_samples, " (", altered_pct, "%) of ", total_samples, " samples"),
-  side = 3, line = 0.5, cex = 1.5, font = 2
-)
-
-############################################################
-### PANEL 2 — LEGEND (TOP RIGHT)
-############################################################
-
-par(mar = c(6, 2, 2, 2), xpd = TRUE)
-plot.new()
-
-legend("right",
-       legend = names(mutation_colors),
-       fill = mutation_colors,
-       cex = 0.55,
-       ncol = 2,
-       bty = "n")
-
-############################################################
-### PANEL 3 — ONCOPRINT (BOTTOM LEFT)
-############################################################
-
-par(mar = c(5, 10, 2, 2))
-
-plot(1, type="n",
-     xlim=c(0, ncol(mat)), ylim=c(0, nrow(mat)),
-     xaxt="n", yaxt="n", xlab="", ylab="Genes")
-
-for (r in seq_len(nrow(mat))) {
-  for (c in seq_len(ncol(mat))) {
-    mut <- mat[r,c]
-    col <- if (!is.na(mut)) mutation_colors[mut] else "white"
-    rect(c-1, r-1, c, r, col=col, border="grey90")
-  }
-}
-
-axis(2, at=seq_len(nrow(mat))-0.5, labels=rownames(mat), las=2)
-mtext("Patients", side=1, line=2)
-
-############################################################
-### PANEL 4 — GENE % (BOTTOM RIGHT)
-############################################################
-
-par(mar = c(5, 6, 2, 2))
-
-plot(1, type="n",
-     xlim=c(0, max(gene_pct)), ylim=c(0, nrow(mat)),
-     xlab="% patients mutated", ylab="", xaxt="n", yaxt="n")
-
-axis(1, las=1)
-axis(2, at=seq_len(nrow(mat))-0.5, labels=rownames(mat), las=2)
-
-for (i in seq_len(nrow(mat))) {
-  rect(0, i-1, gene_pct[i], i, col="#F8961E", border=NA)
-}
-
-mtext("% patients mutated", side=3, line=1, cex=1)
-
-# Print oncoprint
-my_oncoprint(maf_data, top_n = 30)
-```
-

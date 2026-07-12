@@ -158,5 +158,10 @@ coocc_top30_sig <- coocc_top30_df[coocc_top30_df$FDR < 0.05, ]
 
 # Sort by significance
 coocc_top30_final <- coocc_top30_sig[order(coocc_top30_sig$FDR), ]
+
+# Print the result
+print(coocc_top30_final)
+
+# Interpretation: KRAS and TP53 show a highly significant co‑occurrence, indicating that tumors harboring KRAS mutations are much more likely to also carry TP53 mutations. This strong association reflects the typical mutational trajectory of PAAD, where KRAS acts as an initiating driver and TP53 loss frequently follows during tumor progression.
 ```
 
