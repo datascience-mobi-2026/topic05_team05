@@ -40,7 +40,8 @@ The complete analysis workflow, including all preprocessing steps, statistical a
 # Detailed Analysis
 
 The detailed analysis workflow, including preprocessing steps statistical analyses and code can be found in the corresponding analysis document:
-
+- [Part 4.1 & 4.2 Analysis](../../Analysis/Part4_Genotype_Phenotype_Links/4.1%20%26%204.2%20Preprocessing%20%26%20EDA.Rmd)
+- [Part 4.4 Analysis](../../Analysis/Part4_Genotype_Phenotype_Links/)
 - [Part 4.5 Analysis](../../Analysis/Part4_Genotype_Phenotype_Links/4.5%20Defining%20Multi-Layer%20Alteration%20Status.Rmd)
 - [Part 4.6 Analysis](../../Analysis/Part4_Genotype_Phenotype_Links/4.6%20Genome-Wide%20Differential%20Expression%20Between%20Alteration%20Groups.Rmd)
 - [Part 4.7 Analysis](../../Analysis/Part4_Genotype_Phenotype_Links/4.7%20Comparing%20Perturbation%20Signatures%20Across%20Drivers.Rmd)
