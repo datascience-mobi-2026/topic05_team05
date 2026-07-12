@@ -110,5 +110,7 @@ Heatmap(
     labels = c("Intact", "Altered", "Double-Hit")          # legend labels
   )
 )
+
+### Interpretation: The heatmap shows that all four major PAAD driver genes—KRAS, TP53, CDKN2A, and SMAD4—are altered across a substantial fraction of patients, almost exclusively through single‑hit events (SNVs or deep deletions). No double‑hit cases are observed, indicating that while these drivers are frequently disrupted, they typically occur through a single genomic mechanism per gene. The pattern reflects the characteristic PAAD landscape, where KRAS activation and TP53 loss dominate, with CDKN2A and SMAD4 contributing additional tumor‑suppressor disruption in subsets of tumors.
 ```
 

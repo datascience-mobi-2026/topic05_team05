@@ -97,4 +97,6 @@ upset(
   keep.order = TRUE
 )
 popViewport()
+
+### Interpretation: The UpSet plot shows substantial overlap among the top 200 differentially expressed genes associated with KRAS, TP53, SMAD4, and CDKN2A alterations. The largest intersections involve genes shared across multiple drivers, indicating that these mutations trigger broadly similar downstream transcriptional responses. Unique gene sets exist for each driver, but the dominant pattern is shared perturbation, reflecting the convergent biology of PAAD where different driver mutations affect overlapping pathways and cellular programs.
 ```
