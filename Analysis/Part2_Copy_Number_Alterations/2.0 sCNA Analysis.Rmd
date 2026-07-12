@@ -1,8 +1,28 @@
 ---
 title: "2.0 sCNA Analysis"
-authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
-output: html_document
+author: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
 ---
+
+```{r setup, include=FALSE}
+library(TCGAbiolinks)
+library(maftools)
+library(SummarizedExperiment)
+library(RTCGAToolbox)
+
+# Load the workspace generated during the Data Download step
+load("../../PAAD_workspace.RData")
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
 
 Main questions asked in this part of our project will be: 
 What are the recurrent somatic copy number aberrations in PAAD,
@@ -10,11 +30,12 @@ how do they relate to the known driver genes,
 how can they be visualised alongside the SNV data
 
 
-#2.1 Interpreting the Gistic Output 
+# 2.1 Interpreting the Gistic Output 
 
 ```{r}
-#Used: gistic_thresholdbygene and gistic_allbygene
-#Extraction of the matrices, again. gistic_threasholded by gene will be our main object for majority of path 2. This title is chosen to allow less typing.
+# Used: gistic_thresholdbygene and gistic_allbygene
+# Extraction of the matrices, again. gistic_threasholded by gene will be our main object
+# for majority of path 2. This title is chosen to allow less typing.
 
 gistic_allbygene <- getData(gistic, type = "GISTIC", platform = "AllByGene")
 gistic_thresholded <- getData(gistic, type = "GISTIC", platform = "ThresholdedByGene")
@@ -23,7 +44,8 @@ gistic_thresholded <- getData(gistic, type = "GISTIC", platform = "ThresholdedBy
 
 ```{r}
 # Set gene symbols as row names using row index, not column name
-#this chunk is added since the reoccurent loss of column names was a frequent problem when running this markdown  
+# this chunk is added since the reoccurent loss of column names was a frequent problem
+# when running this markdown  
 gistic_raw <- getData(gistic, type = "GISTIC", platform = "ThresholdedByGene")
 gene_names <- as.character(gistic_raw[, "Gene.Symbol"])
 gistic_numeric <- as.data.frame(gistic_raw[, 4:ncol(gistic_raw)])
@@ -41,39 +63,43 @@ dim(gistic_thresholded)
 ```
 
 ```{r}
-#This counts how often which gistic output appears (-2,-1,0,1,2)
+# This counts how often which gistic output appears (-2,-1,0,1,2)
 table(unlist(gistic_thresholded))
 ```
 
 ```{r}
-#counts the NAs, expected count is to be 0 but its done as a fail save 
+# counts the NAs, expected count is to be 0 but its done as a fail save 
 sum(is.na(gistic_thresholded))
 ```
 
 ```{r}
-#Those are our main genes, our drivers (KRAS, TP53, SMAD4D, CDKN2A) and two additional ones(MYC and GATA, known specific CNA-drivers)
-#here, we look at the first 10 patienst just to be able to see how the output looks like 
+# Those are our main genes, our drivers (KRAS, TP53, SMAD4D, CDKN2A) and two additional 
+# ones(MYC and GATA, known specific CNA-drivers)
+# here, we look at the first 10 patienst just to be able to see how the output looks like 
 
 key_genes <- c("KRAS", "TP53", "CDKN2A", "SMAD4", "MYC", "GATA6")
 gistic_thresholded[key_genes, 1:10]
 ```
 
 ```{r}
-#now we look at the whole data and the distribution per key gene
+# now we look at the whole data and the distribution per key gene
 for (gene in key_genes) {
   cat("\n", gene, ":\n")
   print(table(gistic_thresholded[gene, ]))}
 ```
 
 ```{r}
-#global summary 
+# global summary 
 
-#function asks: any value in this row not equal to 0? if TRUE, at least one patient has a non-diploid score for that gene. 
+# function asks: any value in this row not equal to 0? if TRUE, at least one patient has
+# a non-diploid score for that gene. 
 # = how many genes are affected 
 altered_genes <- sum(apply(gistic_thresholded, 1, function(x) any(x != 0)))
 cat("Genes altered in at least one patient:", altered_genes, "\n")
 
-#Measuring how unstable PAAD is in regards to Copy number low output means CNA events are sparse and focal while high output indicates a heavily disrupted genome across many genes and patients. 
+# Measuring how unstable PAAD is in regards to Copy number low output means CNA events
+# are sparse and focal while high output indicates a heavily disrupted genome across
+# many genes and patients. 
 # = gene-patient combination
 total_cells <- nrow(gistic_thresholded) * ncol(gistic_thresholded)
 altered_cells <- sum(gistic_thresholded != 0)
@@ -81,11 +107,11 @@ cat("Fraction of matrix altered:", round(altered_cells / total_cells, 3), "\n")
 ```
 
 
-#2.2 Genome wide landscape - recurrent sCNA aberrations 
+# 2.2 Genome wide landscape - recurrent sCNA aberrations 
 
 frequency of loss/gain for each genomic region
 ```{r}
-#calculation of gain and loss frequency per gene 
+# calculation of gain and loss frequency per gene 
 freq_gain <- apply(gistic_thresholded, 1, function(x) sum(x >= 1) / length(x))
 
 freq_loss <- apply(gistic_thresholded, 1, function(x) sum(x <= -1) / length(x))
@@ -112,13 +138,13 @@ head(cna_freq[order(cna_freq$freq_loss, decreasing = TRUE), ], 10)
 
 here we take a look at our key genes
 ```{r}
-#the results are consistent with published PAAD literature 
+# the results are consistent with published PAAD literature 
 cna_freq[key_genes, ]
 ```
 
 visualization in a landscape plot 
 ```{r}
-#loss is made negative so it plots below the midline (abline)
+# loss is made negative so it plots below the midline (abline)
 plot(freq_gain,
      type = "l",
      col = "red",
@@ -138,10 +164,10 @@ legend("topright",
        lty = 1)
 
 
-#we still focus on our key genes
+# we still focus on our key genes
 key_genes <- c("KRAS", "TP53", "CDKN2A", "SMAD4", "MYC", "GATA6")
 
-#positions in matrix
+# positions in matrix
 key_positions <- match(key_genes, rownames(gistic_thresholded))
 
 # Add vertical lines at those positions
@@ -159,13 +185,13 @@ text(x = key_positions,
 
 
 
-#2.3 focal vs. arm-level events 
+# 2.3 focal vs. arm-level events 
 
 Focal meaning specific genes (a small region) are targeted (driver) and arm-level meaning the entire chromosome arm is affected
 
 calculation of aneuploidy score per patient (how many chromosome arms are altered in each patient)
 ```{r}
-#overview of data used, cnv_data as raw data, not gistic output
+# overview of data used, cnv_data as raw data, not gistic output
 head(cnv_data)
 dim(cnv_data)
 colnames(cnv_data)
@@ -173,11 +199,12 @@ colnames(cnv_data)
 
 In cnv_data, both tumor and normal tissue are included. We do not want the normal tissue in our calculations, so we need to filter them out 
 ```{r}
-#01 in the sample type portion means its a tumor sample 
-#11 means normal tissue 
+# 01 in the sample type portion means its a tumor sample 
+# 11 means normal tissue 
 cnv_tumor <- cnv_data[grep("01A|01B", cnv_data$Sample), ]
 
-# Verifying if we now have 184 tumor samples (first attempt was wrong and used 368 samples, so both tumor and normal)
+# Verifying if we now have 184 tumor samples (first attempt was wrong and used 368
+# samples, so both tumor and normal)
 length(unique(cnv_tumor$Sample))
 head(cnv_tumor$Sample)
 ```
@@ -186,19 +213,20 @@ calculation of FGA (fraction of genome altered) per patient
 Method: sum up length of all altered segments/ total length of segments 
 result= proportion between 0 and 1 (0 being no detectable CNAs and 1 being the entire genome is altered)
 ```{r}
-#altered segment definition (threshold of abs log2 ratio>0,2 is commonly used according to PAAD literature)
+# altered segment definition (threshold of abs log2 ratio>0,2 is commonly used according 
+# to PAAD literature)
 cnv_tumor$altered <- abs(cnv_tumor$Segment_Mean) > 0.2
 
-#calculation of segment lengths and FGA per patient 
+# calculation of segment lengths and FGA per patient 
 cnv_tumor$length <- cnv_tumor$End - cnv_tumor$Start
 
-#tapply() makes sure FGA is applied to each patient individually 
+# tapply() makes sure FGA is applied to each patient individually 
 fga_per_patient <- tapply(1:nrow(cnv_tumor), cnv_tumor$Sample, function(i) {
   patient_data <- cnv_tumor[i, ]
   sum(patient_data$length[patient_data$altered]) / sum(patient_data$length)
 })
 
-#now conversion to data frame (matrix)
+# now conversion to data frame (matrix)
 fga_df <- data.frame(
   sample = names(fga_per_patient),
   FGA = as.numeric(fga_per_patient)
@@ -210,7 +238,7 @@ summary(fga_df$FGA)
 
 Visualization of FGA distribution 
 ```{r}
-#a histogram is used: shows the distribution of chromosome instability across patients.
+# a histogram is used: shows the distribution of chromosome instability across patients.
 hist(fga_df$FGA,
      breaks = 30,
      col = "steelblue",
@@ -230,11 +258,12 @@ I checked this result with the cBioportal which looked at our used TGCA dataset 
 Aneuploidy score 
 (number of altered chromosome arms per patient)
 ```{r}
-#we first need to look at and define the chromosome arms and their position from the segment data 
+# we first need to look at and define the chromosome arms and their position from the 
+# segment data 
 head(cnv_tumor[, c("Chromosome", "Start", "End", "Segment_Mean", "Sample")])
 ```
 ````{r}
-#to define chromosome arm boundaries, we need to mind the centromeres (positions hg38)
+# to define chromosome arm boundaries, we need to mind the centromeres (positions hg38)
 centromeres <- data.frame(
   chr = as.character(c(1:22, "X")),
   centromere = c(123400000, 93900000, 90900000, 50000000, 48800000,
@@ -243,22 +272,23 @@ centromeres <- data.frame(
                  36800000, 25100000, 18500000, 26200000, 28100000,
                  12000000, 15000000, 61000000))
 
-#Assigning each segment to a chromosome arm
+# Assigning each segment to a chromosome arm
 cnv_tumor$chr <- as.character(cnv_tumor$Chromosome)
 cnv_tumor$arm <- ifelse(cnv_tumor$Start < centromeres$centromere[
   match(cnv_tumor$chr, centromeres$chr)], "p", "q")
 cnv_tumor$arm_id <- paste0(cnv_tumor$chr, cnv_tumor$arm)
 
-#what are the altered segments?
+# what are the altered segments?
 cnv_tumor$altered <- abs(cnv_tumor$Segment_Mean) > 0.2
 cnv_tumor$length <- cnv_tumor$End - cnv_tumor$Start
 
-#Calculation of aneuploidy score per patient
+# Calculation of aneuploidy score per patient
 # = number of chromosome arms showing net alteration
 aneuploidy_scores <- tapply(1:nrow(cnv_tumor), cnv_tumor$Sample, function(i) {
   patient_data <- cnv_tumor[i, ]
   
-  # we need to calculate net weighted mean copy number signal for each arm (=weighted by segment lenght)
+  # we need to calculate net weighted mean copy number signal for each arm 
+  # (=weighted by segment lenght)
   arm_means <- tapply(1:nrow(patient_data), patient_data$arm_id, function(j) {
     arm_data <- patient_data[j, ]
     weighted.mean(arm_data$Segment_Mean, arm_data$length)
@@ -268,7 +298,7 @@ aneuploidy_scores <- tapply(1:nrow(cnv_tumor), cnv_tumor$Sample, function(i) {
   sum(abs(arm_means) > 0.2, na.rm = TRUE)
 })
 
-#Convertion to data frame
+# Convertion to data frame
 aneuploidy_df <- data.frame(
   sample = names(aneuploidy_scores),
   aneuploidy_score = as.numeric(aneuploidy_scores)
@@ -280,7 +310,7 @@ summary(aneuploidy_df$aneuploidy_score)
 CIN: identifying high vs low chromosomal instability in patients 
 this has clinical relevance and will be further used in following analyses  
 ```{r}
-#a high score is considered above the median of FGA 
+# a high score is considered above the median of FGA 
 fga_df$CIN_group <- ifelse(fga_df$FGA > median(fga_df$FGA), "High CIN", "Low CIN")
 
 table(fga_df$CIN_group)
@@ -291,12 +321,12 @@ low score indicates more stability, slower progression, better prognosis
 
 
 
-#2.4 Homozygous deletions and High level amplifications 
+# 2.4 Homozygous deletions and High level amplifications 
 what genes show biallelic loss or strong amplification and what is the biological consequence?
 
 
 ```{r}
-#lets take a look again at our genes (done in 2.1)
+# lets take a look again at our genes (done in 2.1)
 for (gene in key_genes) {
   cat("\n", gene, ":\n")
   print(table(gistic_thresholded[gene, ]))
@@ -306,24 +336,24 @@ every result matches with PAAD characteristics
 
 
 ```{r}
-#what are the top homolozygously deleted genes?
+# what are the top homolozygously deleted genes?
 # deep deletion (-2) 
 deep_del_freq <- apply(gistic_thresholded, 1, 
                        function(x) sum(x == -2) / length(x))
 
-#we look at the top 10
+# we look at the top 10
 head(sort(deep_del_freq, decreasing = TRUE), 10)
 
 ```
 Main deletions stem from CDKN2A, which is one of our drivers, or its neighbour CDKN2B 
 ```{r}
 
-#what are the top amplified genes?
-#high level amplification (+2) 
+# what are the top amplified genes?
+# high level amplification (+2) 
 amp_freq <- apply(gistic_thresholded, 1, 
                   function(x) sum(x == 2) / length(x))
 
-#we look at the top 10
+# we look at the top 10
 head(sort(amp_freq, decreasing = TRUE), 10)
 ```
 Main amplifications stem from GATA 
@@ -336,22 +366,23 @@ KRAS:
 since Kras is our only oncogene out of our four drivers, 
 we will take a closer look, at KRAS amplification and KRAS mutation 
 ```{r}
-# We want to look at mutation in KRAS vs Amplification, so we need to look at both data sets 
-#KRAS CNA status from GISTIC
+# We want to look at mutation in KRAS vs Amplification, so we need to look at both
+# data sets 
+# KRAS CNA status from GISTIC
 kras_cna <- gistic_thresholded["KRAS", ]
 
-#KRAS SNV status from MAF
+# KRAS SNV status from MAF
 kras_snv_patients <- unique(substr(
   maf_data$Tumor_Sample_Barcode[maf_data$Hugo_Symbol == "KRAS"], 1, 12))
 
-#patient barcodes from GISTIC (change/. again)
+# patient barcodes from GISTIC (change/. again)
 gistic_barcodes <- gsub("\\.", "-", substr(colnames(gistic_thresholded), 1, 12))
 
-#We create binary vectors so that we can show it in a table and use in further tests 
+# We create binary vectors so that we can show it in a table and use in further tests 
 kras_amp <- ifelse(kras_cna >= 1, "Amplified", "Not amplified")
 kras_mut <- ifelse(gistic_barcodes %in% kras_snv_patients, "Mutated", "Not mutated")
 
-#contingency table here is needed for fisher test 
+# contingency table here is needed for fisher test 
 kras_table <- table(SNV = kras_mut, CNA = kras_amp)
 print(kras_table)
 
@@ -359,14 +390,14 @@ print(kras_table)
 kras_fisher <- fisher.test(kras_table)
 print(kras_fisher)
 
-#No benjamini FDR needed since we run the test on one single contingency table 
+# No benjamini FDR needed since we run the test on one single contingency table 
 ```
 Visualization of Contingency table/fisher test from above for easier interpretation
 ```{r}
-#in order for plotting to work, we need a dataframe, not just a table 
+# in order for plotting to work, we need a dataframe, not just a table 
 kras_plot_df <- as.data.frame(kras_table)
 
-#Mosaic plot since its a 2x2 table and categorical
+# Mosaic plot since its a 2x2 table and categorical
 mosaicplot(kras_table,
            main = "KRAS Amplification vs KRAS Mutation in PAAD",
            xlab = "SNV Status",
@@ -374,8 +405,9 @@ mosaicplot(kras_table,
            color = c("#F4A582", "#2166AC"),
            cex.axis = 1.1)
 
-#annotations
-#mtext() adds text annotation below the plot including the p value, odds ratio and confidence interval lower and upper bounds 
+# annotations
+# mtext() adds text annotation below the plot including the p value, odds ratio and
+# confidence interval lower and upper bounds 
 mtext(paste0("Fisher's p = ", round(kras_fisher$p.value, 4),
              "  |  OR = ", round(kras_fisher$estimate, 2),
              "  |  95% CI: ", round(kras_fisher$conf.int[1], 2),
@@ -383,15 +415,15 @@ mtext(paste0("Fisher's p = ", round(kras_fisher$p.value, 4),
       side = 1, line = 4, cex = 0.9)
 ```
 
-#2.5 extended oncoprint
+# 2.5 extended oncoprint
 we integrate sCNA into SNV data 
 
 In order to match both data sets, we need to make sure the barcodes do not differ. If they do, we need to match them.
 ```{r}
-#MAF patient barcodes
+# MAF patient barcodes
 head(maf_data$Tumor_Sample_Barcode)
 
-#GISTIC patient barcodes
+# GISTIC patient barcodes
 head(colnames(gistic_thresholded))
 ```
 Match/correspond barcodes 
@@ -402,7 +434,8 @@ maf_barcodes <- substr(maf_data$Tumor_Sample_Barcode, 1, 12)
 # Shorten and convert GISTIC barcodes (dots to dashes) so that barcodes become uniform 
 gistic_barcodes <- gsub("\\.", "-", substr(colnames(gistic_thresholded), 1, 12))
 
-# Find shared patients via intersect() - only those will be used in the integrated Oncoprint 
+# Find shared patients via intersect() - only those will be used in the integrated
+# Oncoprint 
 shared_patients <- intersect(maf_barcodes, gistic_barcodes)
 cat("Shared patients:", length(shared_patients), "\n")
 ```
@@ -410,10 +443,10 @@ cat("Shared patients:", length(shared_patients), "\n")
 Subset dataset of shared patients 
 ```{r}
 
-#MAF data subset
+# MAF data subset
 maf_subset <- maf_data[maf_barcodes %in% shared_patients, ]
 
-#GISTIC matrix subset
+# GISTIC matrix subset
 gistic_cols <- which(gistic_barcodes %in% shared_patients)
 gistic_subset <- gistic_thresholded[, gistic_cols]
 
@@ -450,11 +483,11 @@ snv_matrix[, 1:5]
 
 Key genes get extracted from CNA matrix 
 ```{r}
-#we make sure both matrices have the same dimension for combined visualization
-#GISTIC to key genes only
+# we make sure both matrices have the same dimension for combined visualization
+# GISTIC to key genes only
 cna_matrix <- gistic_subset[key_genes, ]
 
-#column order and SNV matrix still match? 
+# column order and SNV matrix still match? 
 cna_matrix <- cna_matrix[, shared_patients]
 
 # Quick check to visualize and get a grasp of the dimensions
@@ -464,7 +497,7 @@ cna_matrix[, 1:5]
 Waterfall ordering  to sort patients 
 ```{r}
 # Patients ordered by alteration in gene priority order
-#this can be extracted from path 1 
+# this can be extracted from path 1 
 patient_order <- order(
   -snv_matrix["KRAS",],
   -snv_matrix["TP53",],
@@ -482,6 +515,8 @@ cna_matrix <- cna_matrix[, patient_order]
 
 First Oncoprint. This version serves as a quick overview and does not use the oncoprint from Path 1 
 ```{r}
+maf <- read.maf(maf_data)
+
 par(mar = c(5, 8, 5, 10))
 
 plot(0, 0,
@@ -578,7 +613,7 @@ This version is the final one, based on the oncoprint from Path 1
 ```{r}
 # Oncoprint function of Path 1 will be used, not the self implemented one
 
-#defines function oncoprint_all_genes
+# defines function oncoprint_all_genes
 oncoprint_all_genes <- function(maf_object, top = 30) {
   
   # tells us how much every gene is mutated 
@@ -605,7 +640,7 @@ oncoprint_all_genes(maf)
 
 Inclusion of SNV Data 
 ```{r}
-#Preparing CNA annotation data frame for key genes
+# Preparing CNA annotation data frame for key genes
 # We need CNA status per patient to add as annotation tracks
 
 all_maf_barcodes <- unique(substr(maf_data$Tumor_Sample_Barcode, 1, 12))
@@ -652,7 +687,8 @@ for (gene in key_genes) {
     cna_values[match(maf_short, gistic_barcodes_short)]
   )
   
-  # Replace NAs with diploid (because MAF has 185 patients and Gistic 184 - having NAs will lead to a crash. Marking as diploid means we assume those genes are are unchanged)
+  # Replace NAs with diploid (because MAF has 185 patients and Gistic 184 - having NAs
+  # will lead to a crash. Marking as diploid means we assume those genes are unchanged)
   cna_annotation[[gene]][is.na(cna_annotation[[gene]])] <- "0"
 }
 
@@ -669,7 +705,8 @@ maf <- read.maf(
 Finished extended Oncoprint 
 ```{r}
 
-# SNV data stays in the main body just as in original oncoprint,CNA data appears as coloured annotation tracks below (one row per key gene)
+# SNV data stays in the main body just as in original oncoprint,CNA data appears as
+# coloured annotation tracks below (one row per key gene)
 
 oncoprint_extended <- function(maf_object, top = 30) {
   
@@ -707,7 +744,8 @@ oncoprint_extended <- function(maf_object, top = 30) {
 }
 
 # Save as a large PDF file
-#this is done since R had problems showing the oncoprint picture in a useful, big enough way.
+# this is done since R had problems showing the oncoprint picture in a useful,
+# big enough way.
 pdf("PAAD_extended_oncoprint.pdf", width = 20, height = 12)
 
 oncoprint_extended(maf)
@@ -722,18 +760,19 @@ categorize each patient into one of those groups for each supressor gene:
  
  defining the classification function 
 ```{r}
-#function uses gene name and categorizes the count of patients in one of the four groups. a deletion will be any kind of loss (-1(single copy loss) and -2(deep deletion))
+# function uses gene name and categorizes the count of patients in one of the four groups.
+# a deletion will be any kind of loss (-1(single copy loss) and -2(deep deletion))
 
 two_hit_analysis <- function(gene) {
   
-#SNV status per patient (1 = mutated, 0 = not)
+# SNV status per patient (1 = mutated, 0 = not)
 snv_status <- snv_matrix[gene, ]
   
-#CNA status per patient - loss means score -1 or -2
+# CNA status per patient - loss means score -1 or -2
 cna_status <- cna_matrix[gene, ]
 has_deletion <- cna_status <= -1
   
-#Classifying each patient
+# Classifying each patient
 neither      <- sum(snv_status == 0 & !has_deletion)
 mutation_only <- sum(snv_status == 1 & !has_deletion)
 deletion_only <- sum(snv_status == 0 & has_deletion)
@@ -752,7 +791,7 @@ since we are looking at genes with deletion and point mutation, we focus on thos
 ```{r}
 ts_genes <- c("TP53", "CDKN2A", "SMAD4")
 
-#do.call(rbind) generates one combined table 
+# do.call(rbind) generates one combined table 
 two_hit_results <- do.call(rbind, lapply(ts_genes, function(g) {
   result <- two_hit_analysis(g)
   data.frame(
@@ -784,7 +823,7 @@ par(mar = c(5, 6, 5, 10))
 
 barplot(t(plot_matrix),
         col = bar_cols,
-#beside true makes bar be mext to each other rather than stacked 
+# beside true makes bar be mext to each other rather than stacked 
         beside = TRUE,
         names.arg = ts_genes,
         xlab = "Gene",
@@ -801,7 +840,7 @@ barplot(t(plot_matrix),
 Supressors and Co-occurrence? 
 ```{r}
 # Fisher's exact test - does it happen more often than one would expect by chance? 
-#for all three tumour suppressors
+# for all three tumour suppressors
 ts_genes <- c("TP53", "CDKN2A", "SMAD4")
 
 fisher_results <- lapply(ts_genes, function(gene) {
@@ -824,10 +863,10 @@ fisher_results <- lapply(ts_genes, function(gene) {
 
 fisher_df <- do.call(rbind, fisher_results)
 
-#Benjamini-Hochberg correction to reduce false positives
+# Benjamini-Hochberg correction to reduce false positives
 fisher_df$P_adjusted <- p.adjust(fisher_df$P_value, method = "BH")
 
-#rounding to make reading easier 
+# rounding to make reading easier 
 fisher_df$P_value <- round(fisher_df$P_value, 4)
 fisher_df$P_adjusted <- round(fisher_df$P_adjusted, 4)
 fisher_df$Odds_ratio <- round(fisher_df$Odds_ratio, 3)
@@ -841,26 +880,26 @@ Those results are consistent with the Two-Hit hypothesis in which a Tumorsupress
 
 
 
-#2.7 - clinical correlations with FGA 
+# 2.7 - clinical correlations with FGA 
 will make use of data gained in 2.3 and 2.4 and link those together, giving a broader understanding of patient prognosis and cancer progression
 
-#Correlation Aneuploidy and FGA
+# Correlation Aneuploidy and FGA
 ```{r}
-#Harmonising barcodes yet again 
-#short barcode 
+# Harmonising barcodes yet again 
+# short barcode 
 aneuploidy_df$short_barcode <- gsub("\\.", "-", substr(aneuploidy_df$sample, 1, 12))
 fga_df$short_barcode <- gsub("\\.", "-", substr(fga_df$sample, 1, 12))
 
-#Merging with FGA
+# Merging with FGA
 fga_aneuploidy <- merge(fga_df, aneuploidy_df, by = "short_barcode")
 
-#Spearman correlation
+# Spearman correlation
 aneu_cor <- cor.test(fga_aneuploidy$FGA,
                      fga_aneuploidy$aneuploidy_score,
                      method = "spearman")
 print(aneu_cor)
 
-#Scatter plot
+# Scatter plot
 plot(fga_aneuploidy$aneuploidy_score,
      fga_aneuploidy$FGA,
      xlab = "Aneuploidy Score (number of altered arms)",
@@ -885,19 +924,20 @@ reminder: FGA= proportion of genome altered, aneuploidy score= counts discrete a
 
 
 
-#Correlation TMB and FGA 
+# Correlation TMB and FGA 
 Now we want to look at the correlation between FGA and TMB 
 we will use a spearman correlation (since we dont know if the distribution will be normal)
 ```{r}
 # Since I am not working with the data gained in path 1, I will look at the TMB manually 
-#what is the TMB object called and what is its structure
+# what is the TMB object called and what is its structure
 head(tmb)
 class(tmb)
 
-#Counting mutations per patient
+# Counting mutations per patient
 mutations_per_patient <- table(maf_data$Tumor_Sample_Barcode)
 
-#we work with the number of all somatic mutations. The human genome has 38Mb. we normalize by dividing our mutation number /38 to get the burden per MB
+# we work with the number of all somatic mutations. The human genome has 38Mb. we
+# normalize by dividing our mutation number /38 to get the burden per MB
 tmb_values <- as.numeric(mutations_per_patient) / 38
 
 # Store as data frame
@@ -912,38 +952,40 @@ summary(tmb_df$TMB)
 
 Merging TMB with FGA
 ```{r}
-#I will agin shorten both to 12 characters (easier) and standardize to dashes (needed)
+# I will agin shorten both to 12 characters (easier) and standardize to dashes (needed)
 tmb_df$short_barcode <- gsub("\\.", "-", substr(tmb_df$sample, 1, 12))
 fga_df$short_barcode <- gsub("\\.", "-", substr(fga_df$sample, 1, 12))
 
-#Merging by shortened barcodes
+# Merging by shortened barcodes
 combined_df <- merge(tmb_df, fga_df, by = "short_barcode")
 
 
-#this will look at the correlation between FGA and TMB 
+# this will look at the correlation between FGA and TMB 
 cor_result <- cor.test(combined_df$FGA, 
                        combined_df$TMB, 
                        method = "spearman")
 
 print(cor_result)
-#core result will say that some p-values could not be calculated. this is due to tied values in ranking- approximation method is used automatically (harmless)
-#result: r=0.563, which is moderate to strong 
-#p is extremely significant (meaninf more TMB = more FGA)
+# core result will say that some p-values could not be calculated. this is due to tied
+# values in ranking- approximation method is used automatically (harmless)
+# result: r=0.563, which is moderate to strong 
+# p is extremely significant (meaninf more TMB = more FGA)
 ```
 
 Visualization of correlation
 ```{r}
-#combining TMB and FGA in a plot for continious variables
+# combining TMB and FGA in a plot for continious variables
 plot(combined_df$FGA, 
      combined_df$TMB,
      xlab = "Fraction of Genome Altered (FGA)",
      ylab = "TMB (mutations per Mb)",
      main = "FGA vs TMB in PAAD",
      pch = 16,
-     col = "#2c3e5080",  # semi-transparent points (because it becomes extremely overplotted in black)
+     col = "#2c3e5080",  # semi-transparent points (because it becomes extremely
+                         # overplotted in black)
      cex = 0.9)
 
-#Adding a smoothed trend line
+# Adding a smoothed trend line
 abline(lm(TMB ~ FGA, data = combined_df), 
        col = "red", 
        lwd = 2, 
@@ -963,14 +1005,14 @@ thus, we will remove this one datapoint in the next plot.
 
 ```{r}
 # Firstly we need to identify the hypermutator 
-#threshold (commonly >10 mut/Mb)
+# threshold (commonly >10 mut/Mb)
 hypermutator_threshold <- 10
 
-#who is the hypermutator ?
+# who is the hypermutator ?
 combined_df[combined_df$TMB > hypermutator_threshold, 
             c("short_barcode", "TMB", "FGA")]
 
-#Creating a subset without hypermutator for this  plot only!
+# Creating a subset without hypermutator for this  plot only!
 plot_df <- combined_df[combined_df$TMB <= hypermutator_threshold, ]
 cat("Patients in plot:", nrow(plot_df), "\n")
 cat("Hypermutators excluded:", sum(combined_df$TMB > hypermutator_threshold), "\n")
@@ -1006,14 +1048,14 @@ This gives a better understanding
 
 Adding the clinical data 
 ````{r}
-#this way we can use one combinned data frame instead of constanlty having to merge 
-#Extracting clinical data
+# this way we can use one combinned data frame instead of constanlty having to merge 
+# Extracting clinical data
 clinical <- as.data.frame(colData(data_se))
 
-#Shortening of clinical barcodes and converting ./
+# Shortening of clinical barcodes and converting ./
 clinical$short_barcode <- gsub("\\.", "-", substr(clinical$patient, 1, 12))
 
-#Merging with combined_df
+# Merging with combined_df
 combined_df <- merge(combined_df, 
                      clinical[, c("short_barcode", 
                                   "vital_status",
@@ -1034,7 +1076,7 @@ summary(combined_df$age_at_diagnosis)
 #TCGA stores age in days, Divisuon by 365 renders resulzts in years 
 combined_df$age_years <- combined_df$age_at_diagnosis / 365
 
-#Spearman correlation
+# Spearman correlation
 age_cor <- cor.test(combined_df$FGA,
                     combined_df$age_years,
                     method = "spearman")
@@ -1060,17 +1102,19 @@ legend("topright",
 no correlation- was worth a try. Chromosomal instability accumulates independently of age. (still, there are almost no patients below the age of 40) 
 
 
-#FGA and tumor stage
+# FGA and tumor stage
 (Wilcoxon test)
 ````{r}
-#how do stage values look like
+# how do stage values look like
 table(combined_df$ajcc_pathologic_stage)
 
-#missing stages need to be removed from calculation (so na values)
+# missing stages need to be removed from calculation (so na values)
 stage_df <- combined_df[!is.na(combined_df$ajcc_pathologic_stage) & 
                          combined_df$ajcc_pathologic_stage != "not reported", ]
 
-# we dont need to differenciate between every stage (I-IV) so We will simplify to early (including I and II) vs late (III and IV). (This is decided since they were no significant differences between stage I and II or between III and IV)
+# we dont need to differenciate between every stage (I-IV) so We will simplify to early
+# (including I and II) vs late (III and IV). (This is decided since they were no
+# significant differences between stage I and II or between III and IV)
 stage_df$stage_group <- ifelse(
   grepl("Stage I$|Stage IA|Stage IB|Stage II$|Stage IIA|Stage IIB", 
         stage_df$ajcc_pathologic_stage),
@@ -1078,7 +1122,8 @@ stage_df$stage_group <- ifelse(
 
 table(stage_df$stage_group)
 
-# Wilcoxon test since FGA is not normally distributed and we are comparing two groups (non-parametric version of t-test)
+# Wilcoxon test since FGA is not normally distributed and we are comparing two groups 
+# (non-parametric version of t-test)
 wilcox_result <- wilcox.test(FGA ~ stage_group, data = stage_df)
 print(wilcox_result)
 
@@ -1099,44 +1144,47 @@ legend("topright",
 p=0,489 -> only moderate effect, no significant difference. not unusal since PAAD is known to be genomically unstable across all stages 
 
 
-#Survival rate in relation to CIN 
+# Survival rate in relation to CIN 
 Kaplan Meier curve with log-rank test
 
 ```{r}
-#we need a package to evaluate the survival. this one will do (known one, not overly complicated. Already in R, secoond one new)
+# we need a package to evaluate the survival. this one will do (known one, not overly
+# complicated. Already in R, secoond one new)
 library(survival)
 ```
 
 
 ```{r}
-#to compare survival rate, we need a survival time variable
+# to compare survival rate, we need a survival time variable
 # If death date is known: days_to_death if still alive: days_to_last_follow_up.
 combined_df$survival_time <- ifelse(
   combined_df$vital_status == "Dead",
   combined_df$days_to_death,
   combined_df$days_to_last_follow_up)
 
-# we will differenciate between alive and dead: 1 = dead, 0 = alive or censored (also included) 
+# we will differenciate between alive and dead: 1 = dead, 0 = alive or censored
+# (also included) 
 combined_df$event <- ifelse(combined_df$vital_status == "Dead", 1, 0)
 
-#High and Low CIN using median FGA (same as above, now combined data)
+# High and Low CIN using median FGA (same as above, now combined data)
 combined_df$CIN_group <- ifelse(
   combined_df$FGA > median(combined_df$FGA, na.rm = TRUE),
   "High CIN", "Low CIN")
 
-#Kaplan-Meier curve 
-#surv() accounts for both alive and censored patients 
+# Kaplan-Meier curve 
+# surv() accounts for both alive and censored patients 
 km_fit <- survfit(Surv(survival_time, event) ~ CIN_group, 
                   data = combined_df)
 
 # Log-rank test
-#tests of survival curves show a significant difference between groups 
+# tests of survival curves show a significant difference between groups 
 log_rank <- survdiff(Surv(survival_time, event) ~ CIN_group, 
                      data = combined_df)
 
 print(log_rank)
 
-# standard R Plot is used since i had problems with installing another (was supposed to be well known and easy to use)
+# standard R Plot is used since i had problems with installing another (was supposed to
+# be well known and easy to use)
 plot(km_fit,
      col = c("#D6604D", "#2166AC"),
      lwd = 2,
@@ -1159,20 +1207,11 @@ High CIN seems to actually have a benefical effect on survival propabililty: unu
 high CIN has a negative impact on tumor fitness and elevated immune recognition
 
 
+### Saving the workspace
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../sCNA_Analysis_workspace.RData")
+```
 

@@ -1,18 +1,34 @@
 ---
-title: "5.3 Supervised Integration: Predicting Mutation Status from Expression"
-authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
-output: html_document
+title: "5.3 Supervised Integration Mutation Prediction"
+author: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
 ---
 
+```{r setup, include=FALSE}
+library(TCGAbiolinks)
+library(maftools)
+library(SummarizedExperiment)
+library(RTCGAToolbox)
+
+# Load the workspace generated during the 5.1 analysis step
+load("../../KRAS_Analysis_workspace.RData")
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE
+)
+```
 
 Here we want to analyze if we can predict whether a patient carries a specific mutation from their gene expression profile alone
 So instead of looking at the mutation and then the changed expression, we ask if expression can lead to mutation. 
-We will be using the 
-                     Elasic Net Logistic Regression  
-                                                   , which will act as a smart filter, automatically shrinking the noise of irrelevant genes to zero while keeping groups of biologically related genes together. 
+We will be using the Elastic Net Logistic Regression, which will act as a smart filter, automatically shrinking the noise of irrelevant genes to zero while keeping groups of biologically related genes together. 
 The input X will be the gene expression data (TPM) and the Output Y the mutation status of a specific driver gene                                                 
 This model will be helpful in reducing our data points (since we have 20,000 total genes) 
-the ´Lasso´ component shrinks hundreds of useless gene weights to EXACTLY ZERO.    (Automatic Feature Selection)           
+the ´Lasso´ component shrinks hundreds of useless gene weights to EXACTLY ZERO. (Automatic Feature Selection)           
 The ´Ridge´component keeps highly correlated pathway genes together so the model stays stable.
 the result will include selected key biomarker genes 
 
@@ -50,7 +66,7 @@ tpm_tumor <- tpm_log[, tumor_idx]
 tpm_barcodes_tumor <- tpm_barcodes_short[tumor_idx]
 
 # Removing duplicate barcodes in case there are any 
-#this ensures one sample per patient, important for matching with mutation data
+# this ensures one sample per patient, important for matching with mutation data
 tpm_tumor <- tpm_tumor[, !duplicated(tpm_barcodes_tumor)]
 tpm_barcodes_tumor <- tpm_barcodes_tumor[!duplicated(tpm_barcodes_tumor)]
 
@@ -84,7 +100,8 @@ mutation_status <- lapply(driver_genes, function(gene) {
   mutated <- unique(substr(
     maf_data$Tumor_Sample_Barcode[maf_data$Hugo_Symbol == gene], 1, 12))
   
-  # To distinguish between wildtype and mutated gene:      Binary vector: 1 = mutated, 0 = wildtype
+  # To distinguish between wildtype and mutated gene:
+  # Binary vector: 1 = mutated, 0 = wildtype
   # this is what elastic net will try to predict from expression 
   as.numeric(tpm_barcodes_tumor %in% mutated)
 })
@@ -96,7 +113,7 @@ sapply(mutation_status, sum)
 ```
 The number of patients for each driver gene can not be too low - in this case the numbers work 
 
-#Running elastic net with cross validation for each gene
+# Running elastic net with cross validation for each gene
 we wont be using accuracy as the optimisation marker. Why? 
 in PAAD, driver gene mutations are not distributed evenly which makes it unbalanced 
 Optimizing for accuracy might make the model focus on the majority class (since the probability to guess right would be higher, thus also the accuracy) but it wont find the rare mutations we are looking for 
@@ -126,11 +143,15 @@ for (gene in driver_genes) {
   cv_fit <- cv.glmnet(X, y,
                       family = "binomial",
                       # logistic regression will have a binary outcome 
-                      alpha = 0.5,        # elastic net (mix of lasso (alpha=1) and ridge (alpha=0))
+                      alpha = 0.5,        # elastic net (mix of lasso (alpha=1) and 
+                                          # ridge (alpha=0))
                       nfolds = 5,
-                      # 5-fold cross validation, patienst will be split into 5 groups, this way the model will be trained on 4 and tested on the remaining one. repeated 5 times
+                      # 5-fold cross validation, patienst will be split into 5 groups, 
+                      # this way the model will be trained on 4 and tested on the 
+                      # remaining one. repeated 5 times
                       type.measure = "auc")
-                      # optimise for AUC rather than accuracy, better for imbalanced classes)
+                      # optimise for AUC rather than accuracy, better for imbalanced 
+                      # classes)
   
   auc_results[[gene]] <- cv_fit
   
@@ -140,7 +161,7 @@ for (gene in driver_genes) {
 The results are High, which is good when using AUC! 
 
 
-#Visualizing the AUC results
+# Visualizing the AUC results
 ```{r}
 # best AUC per gene
 auc_values <- sapply(auc_results, function(x) max(x$cvm))
@@ -153,10 +174,12 @@ barplot(auc_values,
         ylim = c(0, 1),
         names.arg = driver_genes)
 
-# Adding reference line at 0.5 (model does not perform better than random guessing if below line)
+# Adding reference line at 0.5 (model does not perform better than random guessing if 
+# below line)
 abline(h = 0.5, col = "black", lty = 2, lwd = 2)
 
-# Adding reference line at 0.75 (commonly used threshold for good prediction. anything above means the mutation leaves a detectable transcriptional footprint)
+# Adding reference line at 0.75 (commonly used threshold for good prediction. anything 
+# above means the mutation leaves a detectable transcriptional footprint)
 abline(h = 0.75, col = "red", lty = 2, lwd = 2)
 
 legend("topright",
@@ -174,7 +197,7 @@ TP53: strong, TP53 loss affectsa multitude of target genes
 SMAD4: just below the 0.75 threshold, still well above random chance. might be because SMAD4 is involved in a late stage metastasis pathway and maybe transcriptomic signal might be quieter 
 
 
-#Top predictive genes Extraction
+# Top predictive genes Extraction
 The genes with the largest non-zero coefficients are the strongest expression predictors of mutation status.
 (meaning the larger the value, the stronger that gene's contribution to the prediction)
 The coefficients are the weight the elastic net model assigned to each gene. 
@@ -182,19 +205,22 @@ Positive: higher expression of this gene, most likely the patient is mutated
 Negative: higher expression of this gene, most likely the patient is wildtype (not mutated)
 
 ```{r}
-# For each gene, we extract the coefficients at the best lambda (reminder: lambda=how strict the model runs = penalty parameter). This package does this automatically 
+# For each gene, we extract the coefficients at the best lambda (reminder: lambda=how 
+# strict the model runs = penalty parameter). This package does this automatically 
 for (gene in driver_genes) {
   cat("\nTop expression predictors for", gene, "mutation:\n")
   
   cv_fit <- auc_results[[gene]]
   
   # Getting coefficients at lambda with best AUC
-  coefs <- coef(cv_fit, s = "lambda.min") #here the cv.glmnet chooses best lambda, the one which maximized predictive performance 
+  coefs <- coef(cv_fit, s = "lambda.min") # here the cv.glmnet chooses best lambda, the 
+                                          # one which maximized predictive performance 
   coefs_df <- as.data.frame(as.matrix(coefs))
   coefs_df$gene <- rownames(coefs_df)
   colnames(coefs_df)[1] <- "coefficient"
   
-  # Removing intercept and zero coefficients. Those were decided to add no useful information by the model
+  # Removing intercept and zero coefficients. Those were decided to add no useful 
+  # information by the model
   coefs_df <- coefs_df[coefs_df$coefficient != 0 & 
                         coefs_df$gene != "(Intercept)", ]
   
@@ -204,10 +230,10 @@ for (gene in driver_genes) {
   print(head(coefs_df, 10))
 }
 ```
-#Interpretation of each result: 
+# Interpretation of each result: 
 we will compare our results to overall known information, matching those with literature
 
-#KRAS: 
+# KRAS: 
 NMU: Neuromedin U ia a peptide hormone associated with RAS pathway activation and tumour growth signalling
 
 MUC5AC: one of the top known predictors of KRAS mutations and driven by G12 mutations, which turns out to also be the most prevalent one in our dataset (see 5.1)
@@ -215,14 +241,14 @@ MUC5AC: one of the top known predictors of KRAS mutations and driven by G12 muta
 CGB8: normally a pregnacy-related hormone subunit but known to act as an autocrine growth factor to boost cell proliferation in poorly differenciated carzinomas
 
 
-#TP53
+# TP53
 has the highest values overall, makes biological sense since TP53 directly regulates hundreds of target genes so its loss produces a very strong and consistent transcriptional signature.
 LINC02253: long non-coding RNA, acting as a structural scaffold for mutant p53 transcriptional complexes.most likely a dirct target of p53 
 
 FABP6: fatty acid binding protein 6, involved in lipid metabolism.  TP53 loss is known to alter fatty acid metabolism in cancer cells, and FABP6 dysregulation is consistent with the metabolic consequences of p53 inactivation.
 
 
-#CDKN2A
+# CDKN2A
 CDKN2A: already important enough to count as a driver, its expression directly predicts its own mutation. When CDKN2A is homozygously deleted it cannot be expressed, so low CDKN2A expression strongly predicts deletion.
 
 goes along with MIR31HG and CDKN2B - neighboring CDKN2A, so often found codeleted. both can be see to represent a deep deletion as seen in 2.4
@@ -230,7 +256,7 @@ goes along with MIR31HG and CDKN2B - neighboring CDKN2A, so often found codelete
 SH3PXD2A.AS1: modulate SH3PXD2A/TKS5 levels, regulate invadosome formation, ECM degradation, and ROS-mediated signaling. Mutations affecting PX or SH3 domains disrupt this scaffolding role, leading to impaired invasion or alternatively dysregulated cytoskeletal remodeling/ can exacerbate invasive or proliferative phenotypes, contributing to malignancy progression 
 
 
-#SMAD4
+# SMAD4
 CLDN9: Claudin 9, a tight junction protein maintaining epithelial barrier integrity. SMAD4 loss triggers phenotypic changes in PDAC cells including alterations in epithelial architecture, so reduced claudin expression in SMAD4-mutant tumours reflects disruption of epithelial tight junctions during tumour progression
 
 CSF2: colony stimulating factor 2, an immune signaling cytokine. SMAD4 loss is associated with poor tumour immunogenicity and reduced T-cell infiltration in paad, with SMAD4-deficient tumors showing reduced chemokine expression involved in T-cell recruitment.
@@ -265,11 +291,15 @@ for (gene in driver_genes) {
   cv_fit <- cv.glmnet(X, y,
                       family = "binomial",
                       # logistic regression will have a binary outcome 
-                      alpha = 0.5,        # elastic net (mix of lasso (alpha=1) and ridge (alpha=0))
+                      alpha = 0.5,  # elastic net (mix of lasso (alpha=1) and 
+                                    # ridge (alpha=0))
                       nfolds = 5,
-                      # 5-fold cross validation, patienst will be split into 5 groups, this way the model will be trained on 4 and tested on the remaining one. repeated 5 times
+                      # 5-fold cross validation, patienst will be split into 5 groups, 
+                      # this way the model will be
+                      # trained on 4 and tested on the remaining one. repeated 5 times
                       type.measure = "auc")
-                      # optimise for AUC rather than accuracy, better for imbalanced classes)
+                      # optimise for AUC rather than accuracy, better for imbalanced 
+                      # classes)
   
   auc_results_full[[gene]] <- cv_fit
   
@@ -280,6 +310,15 @@ Looking at the results, there no big difference.
 since the sample size is small (4 driver genes) running an standard p value test to check significance is useless, 
 
 
-#To conclude, one should choose to use the 2000 Highly variable genes (TOP 2000)
+# To conclude, one should choose to use the 2000 Highly variable genes (TOP 2000)
 since its preserves the core biological signal way better, leaving out noise and not overfitting (eg. Smad4 results)
+
+
+### Saving the workspace
+
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../Supervised_Integration_workspace.RData")
+```
 

@@ -1,0 +1,593 @@
+---
+title: "4.1 & 4.2 Preprocessing & EDA"
+authors: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
+date: "2026-05-04"
+---
+
+The aim of this part is to analyse whether genomic alterations (SNVs, indels, sCNAs) leave a detectable imprint on gene expression, and if we can we quantify and visualise this relationships.
+
+1. A (log2(TPM + 1)) transformation was applied to the raw expression matrix (TPM values). The pseudo count (+1) was applied in order to avoid log2(0) for unexpressed genes.
+Mathematically, this normalizes highly right-skewed data.
+Biologically, this ensures that e.g. extremely high-expressing housekeeping genes do not dominate the PCA variance.
+
+```{r}
+tpm_log <- log2(tpm_matrix + 1)
+```
+
+
+2. To assess sequencing depth across individuals, the total TPM sums per patient were computed.
+The data was visualised using a histogram to detect potential outlier samples with low depth.
+
+
+```{r}
+# calculating library sizes 
+library_sizes <- colSums(tpm_matrix)
+
+# illustration using a histogram
+# in order to gain precise labeling of the x axis (xaxt = "n") was applied
+
+hist(library_sizes, breaks = 30, col = "steelblue", 
+     main = "Quality Control: Sequencing Depth per Patient", 
+     xlab = "Total TPM", 
+     xaxt = "n")
+
+# calculating the values for the x-axis and y-axis for precise labeling 
+axis_ticks <- seq(min(library_sizes), max(library_sizes), length.out = 5)
+axis(1, at = axis_ticks, labels = round(axis_ticks, 2))
+```
+Principal Component Analysis (PCA)
+
+3.The variance for each gene across all samples was calculated
+Genes with 0 variance (completely unexpressed or identical across all samples) were filtered out in order to avoid errors in the Pincipal Component Analysis.
+
+```{r}
+gene_vars <- apply(tpm_log, 1, var)
+tpm_filtered <- tpm_log[gene_vars > 0, ]
+```
+
+
+4.Calculating the PCA. The matrix was transposed using 't()' because prcomp() 
+expects samples as rows and features (genes) in the columns. In the TPM matrix: Genes are in rows & Patients are in columns 'scale. = TRUE' standardizes the genes to equal variance within the respective gene. This was done in order to standardize the expression levels. This makes it possible for us that highly expressed genes do not dominate the PCA simply because of their larger baseline numbers, allowing us to find the actual biological differences between patients.
+
+```{r}
+pca_res <- prcomp(t(tpm_filtered), scale. = TRUE)
+
+```
+
+5. The 2D PCA scatter plot was generated.
+This projects the patients onto the two dimensions capturing the highest variance (PC1 and PC2).
+
+```{r}
+plot(pca_res$x[, 1], pca_res$x[, 2], xlab = "PC1", ylab = "PC2", 
+     main = "PCA Plot of Transcriptomics of PAAD Patients", col = "steelblue", pch = 19)
+```
+6.Analysis of the variance of the top 10 Pincipal Components and visualisaton in a scree plot.
+The first 5 Principal Components explain 27,2% of the total variance and the top 10 Principal Components explain 35,9% of the total variance.
+
+```{r}
+
+pca_var <- pca_res$sdev^2
+pca_var_perc <- (pca_var / sum(pca_var)) * 100
+
+barplot(pca_var_perc[1:10], 
+        names.arg = paste0("PC", 1:10), 
+        col = "steelblue",
+        main = "Scree-Plot: Variance of the top 10 Principal Components",
+        xlab = "Principal Components", 
+        ylab = "Explained Variance (%)",
+        ylim = c(0, max(pca_var_perc) + 5))
+
+# Label of the percentage of Variance explained by the Principal component
+text(x = seq(from = 0.7, by = 1.2, length.out = 10), 
+     y = pca_var_perc[1:10] + 2, 
+     labels = paste0(round(pca_var_perc[1:10], 1), "%"), 
+     cex = 0.8)
+
+```
+7. The Top 5 Genes which explain the most variance were illustrated using a Biplot.
+
+Because of repetitive syntax errors as well as graphical errors the factoextra package was used as its pre-built functions automatically handle complex graphic layouts.
+       
+```{r}
+
+if(!require(factoextra)) install.packages("factoextra")
+if(!require(ggplot2)) install.packages("ggplot2")
+
+library(factoextra)
+library(ggplot2)
+
+
+fviz_pca_biplot(pca_res,
+                repel = TRUE,                        # CRITICAL: in order to avoid overlapping
+                geom.ind = "point",                  # shows patients as points
+                col.ind = "steelblue",              
+                alpha.ind = 0.5,                     # transparency
+                col.var = "firebrick",              
+                select.var = list(contrib = 5),      # fiters out the top 5
+                arrowsize = 0.6,                     
+                labelsize = 4) +                    
+  theme_minimal() +
+  labs(title = "PCA Biplot: Top 5 biological drivers",
+       x = "Principal Component 1 (PC1)",
+       y = "Principal Component 2 (PC2)")
+
+```
+
+8. The 5 main genes were compared to the: Organism Homo sapiens Entrez Gene Database (org.Hs.eg.db) in order to find out how they act inside the body.
+
+
+```{r}
+
+# The function mapIds was used find out the concrete name of the gene using the org.Hs.eg.(db) database
+gene_symbols <- mapIds(org.Hs.eg.db, 
+                       keys = top_gene_ids_clean, 
+                       column = "SYMBOL", 
+                       keytype = "ENSEMBL", 
+                       multiVals = "first")
+
+gene_names <- mapIds(org.Hs.eg.db, 
+                     keys = top_gene_ids_clean, 
+                     column = "GENENAME", 
+                     keytype = "ENSEMBL", 
+                     multiVals = "first")
+
+# saved in a table
+biomart_output <- data.frame(
+  ENSEMBL = names(gene_symbols),
+  SYMBOL = as.character(gene_symbols),
+  GENENAME = as.character(gene_names),
+  stringsAsFactors = FALSE
+)
+
+print(biomart_output)
+```
+Source: https://bioconductor.org/packages/release/data/annotation/html/org.Hs.eg.db.html DOI: 10.18129/B9.bioc.org.Hs.eg.db
+
+
+
+Clustering
+
+9.In order to find out the correct amount of clusters a silhouette plot was done.
+
+```{r}
+
+library(factoextra)
+
+fviz_nbclust(                # fviz stands for visualize
+  pca_res$x[, 1:2],          # First two Principal Components are used
+  kmeans,                    
+  method = "silhouette"      
+) +
+  theme_minimal() +
+  labs(
+    title = "Silhouette-Analysis",
+    x = "Aamount of clusters (k)",
+    y = "Average Silhouette width"
+  )
+```
+
+10.K-Means Clustering was utilized for finding distinguished groups of patients
+
+```{r}
+
+library(factoextra)
+
+# K-Means was calculated and stored in a variable (kmeans_result)
+
+kmeans_result <- kmeans(pca_res$x[, 1:2], centers = 3, nstart = 25)
+
+
+fviz_cluster(kmeans_result, data = pca_res$x[, 1:2],
+             geom = "point",            # points inside plot
+             palette = "jco",           # colour palette
+             ellipse.type = "convex",   # design surrounding
+             main = "K-Means Clustering (k = 3)") + 
+  theme_minimal()
+
+```
+
+11. Visualization of the 3 clusters to the 5 main genes in a boxplot showed a bimodal distribution of cluster 3
+
+```{r}
+library(ggplot2)
+library(tidyr)
+
+# Extraction of the gene IDs
+gen_ids <- c(
+  "SF3B1"     = "ENSG00000115524",
+  "AMMECR1L"  = "ENSG00000144233",
+  "KDM2A"     = "ENSG00000173120",
+  "PTPN12"    = "ENSG00000127947",
+  "MOB1A"     = "ENSG00000114978"
+)
+
+# The logarithmic tpm matrix was used
+if (exists("tpm_log")) {
+  aktuelle_matrix <- tpm_log
+} else {
+  aktuelle_matrix <- tpm_matrix
+}
+
+# In order to find out the gene names inside the function they were looked for and stored 
+gefundene_zeilen <- c()
+tatsaechliche_namen <- c()
+
+for(i in 1:length(gen_ids)) {
+  treffer <- grep(gen_ids[i], rownames(aktuelle_matrix), value = TRUE)
+  if(length(treffer) > 0) {
+    gefundene_zeilen <- c(gefundene_zeilen, treffer[1])
+    tatsaechliche_namen <- c(tatsaechliche_namen, names(gen_ids)[i])
+  }
+}
+
+# data extranction
+sub_matrix <- aktuelle_matrix[gefundene_zeilen, , drop = FALSE]
+plot_daten <- as.data.frame(t(sub_matrix))
+
+# naming of columns
+colnames(plot_daten) <- tatsaechliche_namen
+
+# matching
+plot_daten$barcode_short <- substr(rownames(plot_daten), 1, 12)
+
+plot_daten <- plot_daten[!duplicated(plot_daten$barcode_short), ]
+
+# Using real names for the plot (from barcodes to real names)
+rownames(plot_daten) <- plot_daten$barcode_short
+
+# which cluster does it belong to
+names(patient_clusters) <- substr(names(patient_clusters), 1, 12)
+plot_daten$Cluster <- as.factor(patient_clusters[plot_daten$barcode_short])
+
+# Deleting rows which are not part of the analysed clusters
+plot_daten <- plot_daten[!is.na(plot_daten$Cluster), ]
+plot_daten$barcode_short <- NULL
+
+# "Long-Format" for ggplot
+plot_long <- pivot_longer(plot_daten, cols = -Cluster, names_to = "Gen", values_to = "Expression")
+
+# Boxplot design
+ggplot(plot_long, aes(x = Cluster, y = Expression, fill = Cluster)) +
+  geom_boxplot(outlier.colour = "red", outlier.shape = 16, outlier.size = 2) +
+  geom_jitter(width = 0.2, alpha = 0.3, size = 0.8) + 
+  facet_wrap(~Gen, scales = "free_y") +
+  
+  theme_bw() +
+  
+  # colour selection
+  
+  scale_fill_manual(values = c(
+    "1" = "steelblue",
+    "2" = "yellow",
+    "3" = "grey"
+  )) +
+  labs(
+    title = "DEGs per Cluster",
+    x = "Patient Cluster",
+    y = "Log2 TPM"
+  )
+```
+
+12. Cluster 3 was divided into two sub clusters 
+
+```{r}
+
+library(ggplot2)
+
+# Cluster of interest
+ziel_cluster <- "3"
+
+# automated step to avoid errors in the code
+names(patient_clusters) <- substr(names(patient_clusters), 1, 12)
+rownames(pca_res$x)     <- substr(rownames(pca_res$x), 1, 12)
+
+# extraction of patients
+patienten_im_zielcluster <- names(patient_clusters)[patient_clusters == ziel_cluster]
+
+# PCA coordinates of the patients
+sub_pca_koordinaten <- pca_res$x[patienten_im_zielcluster, 1:2]
+
+# K-Means (k = 2)
+set.seed(42)
+sub_kmeans_analyse <- kmeans(sub_pca_koordinaten, centers = 2, nstart = 25)
+
+# Naming 3A and 3B
+sub_cluster_namen <- paste0(ziel_cluster, ifelse(sub_kmeans_analyse$cluster == 1, "A", "B"))
+names(sub_cluster_namen) <- patienten_im_zielcluster
+
+# combined cluster
+gesamte_neue_cluster <- as.character(patient_clusters)
+names(gesamte_neue_cluster) <- names(patient_clusters)
+gesamte_neue_cluster[patienten_im_zielcluster] <- sub_cluster_namen
+gesamte_neue_cluster <- as.factor(gesamte_neue_cluster)
+
+
+pca_df <- data.frame(
+  PC1 = pca_res$x[, 1],
+  PC2 = pca_res$x[, 2],
+  Gruppe = gesamte_neue_cluster
+)
+
+# Plot output
+
+ggplot(pca_df, aes(x = PC1, y = PC2, color = Gruppe)) +
+ 
+  geom_point(aes(size = Gruppe %in% c("3A", "3B")), alpha = 0.85) +
+  
+
+  scale_color_manual(values = c(
+    "1"  = "steelblue", # Blau (Original Cluster 1)
+    "2"  = "yellow", # Grün (Original Cluster 2)
+    "3A" = "#FC4E07", # Orange (Sub-Cluster 3A)
+    "3B" = "#8624F5"  # Lila (Sub-Cluster 3B)
+  )) +
+  
+  scale_size_manual(values = c("FALSE" = 2.2, "TRUE" = 3.5), guide = "none") + 
+  labs(
+    title = "K-Means including 3 A & B",
+    x = "(PC1)",
+    y = "(PC2)",
+    color = "Patient-Clusters"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    legend.position = "right"
+  )
+```
+
+
+13. Boxplots including subcluster 3A and 3B
+
+```{r}
+library(ggplot2)
+library(tidyr)
+
+ziel_cluster <- "3"
+
+
+names(patient_clusters) <- substr(names(patient_clusters), 1, 12)
+rownames(pca_res$x)     <- substr(rownames(pca_res$x), 1, 12)
+
+
+patienten_im_zielcluster <- names(patient_clusters)[patient_clusters == ziel_cluster]
+sub_pca_koordinaten <- pca_res$x[patienten_im_zielcluster, 1:2]
+
+set.seed(42) 
+sub_kmeans_analyse <- kmeans(sub_pca_koordinaten, centers = 2, nstart = 25)
+
+
+sub_cluster_namen <- paste0(ziel_cluster, ifelse(sub_kmeans_analyse$cluster == 1, "A", "B"))
+names(sub_cluster_namen) <- patienten_im_zielcluster
+
+neue_gesamt_cluster <- as.character(patient_clusters)
+names(neue_gesamt_cluster) <- names(patient_clusters)
+neue_gesamt_cluster[patienten_im_zielcluster] <- sub_cluster_namen
+gesamte_neue_cluster <- as.factor(neue_gesamt_cluster)
+
+
+gen_ids <- c(
+  "SF3B1"     = "ENSG00000115524",
+  "AMMECR1L"  = "ENSG00000144233",
+  "KDM2A"     = "ENSG00000173120",
+  "PTPN12"    = "ENSG00000127947",
+  "MOB1A"     = "ENSG00000114978"
+)
+
+if (exists("tpm_log")) {
+  aktuelle_matrix <- tpm_log
+} else {
+  aktuelle_matrix <- tpm_matrix
+}
+
+gefundene_zeilen <- c()
+tatsaechliche_namen <- c()
+for(i in 1:length(gen_ids)) {
+  treffer <- grep(gen_ids[i], rownames(aktuelle_matrix), value = TRUE)
+  if(length(treffer) > 0) {
+    gefundene_zeilen <- c(gefundene_zeilen, treffer[1])
+    tatsaechliche_namen <- c(tatsaechliche_namen, names(gen_ids)[i])
+  }
+}
+
+sub_matrix <- aktuelle_matrix[gefundene_zeilen, , drop = FALSE]
+plot_daten <- as.data.frame(t(sub_matrix))
+colnames(plot_daten) <- tatsaechliche_namen
+
+plot_daten$barcode_short <- substr(rownames(plot_daten), 1, 12)
+plot_daten <- plot_daten[!duplicated(plot_daten$barcode_short), ]
+rownames(plot_daten) <- plot_daten$barcode_short
+
+plot_daten$Cluster <- gesamte_neue_cluster[plot_daten$barcode_short]
+
+
+plot_daten <- plot_daten[!is.na(plot_daten$Cluster), ]
+plot_daten$barcode_short <- NULL
+
+
+plot_long <- pivot_longer(plot_daten, cols = -Cluster, names_to = "Gen", values_to = "Expression")
+
+
+ggplot(plot_long, aes(x = Cluster, y = Expression, fill = Cluster)) +
+  geom_boxplot(outlier.colour = "red", outlier.shape = 16, outlier.size = 2) +
+  geom_jitter(width = 0.2, alpha = 0.3, size = 0.8) + 
+  facet_wrap(~Gen, scales = "free_y") +
+  theme_bw() +
+  scale_fill_manual(values = c(
+    "1" = "steelblue", 
+    "2" = "yellow", 
+    "3A" = "#FC4E07", # Schönes Orange
+    "3B" = "#8624F5"  # Schönes Lila
+  )) +
+  labs(
+    title = "Gene Expression Including Cluster 3 A & B" ,
+    x = "Patient Cluster" ,
+    y = "Log2 Expression (TPM)" ,
+    
+    # Pairwise Wilcoxon tests are executed and added as brackets to the plot layout.
+  stat_compare_means(comparisons = vergleichs_paare, 
+                     method = "wilcox.test", 
+                     label = "p.format",
+                     tip_length = 0.02,
+                     step_increase = 0.05)
+    
+  )
+```
+
+
+14. Survival rates of clustered patients
+
+```{r}
+
+library(survival)
+library(survminer)
+
+
+names(gesamte_neue_cluster) <- substr(names(gesamte_neue_cluster), 1, 12)
+sample_metadata$barcode_short <- substr(sample_metadata$barcode, 1, 12)
+
+
+sample_metadata$unterteilte_gruppen <- gesamte_neue_cluster[sample_metadata$barcode_short]
+
+
+meta_survival_sub <- sample_metadata[!is.na(sample_metadata$unterteilte_gruppen), ]
+
+
+surv_objekt_neu <- Surv(time = meta_survival_sub$surv_time, event = meta_survival_sub$surv_status)
+
+# Calculation of the survial rates
+
+fit_neu <- survfit(surv_objekt_neu ~ unterteilte_gruppen, data = meta_survival_sub)
+
+# Plot
+
+ggsurvplot(fit_neu,
+           data = meta_survival_sub,
+           pval = TRUE,                                 # p value
+           risk.table = TRUE,                           # Patient count
+           palette = c("steelblue", "yellow", "#FC4E07", "#8624F5"), 
+           legend.labs = c("Cluster 1", "Cluster 2", "Cluster 3A", "Cluster 3B"),
+           xlab = "Time in Days", 
+           ylab = "Survival probability",
+           title = "Kaplan-Meier-Plot",
+           risk.table.height = 0.3,
+           ggtheme = theme_light())
+```
+
+15. GSEA explaining Biological under spinning of Cluster 3 A & B
+
+```{r}
+
+# Using fGSEA = Fast GSEA
+
+library(fgsea)
+library(msigdbr)
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+
+
+p_3a <- names(gesamte_neue_cluster)[gesamte_neue_cluster == "3A"]
+p_3b <- names(gesamte_neue_cluster)[gesamte_neue_cluster == "3B"]
+
+if (exists("tpm_log")) {
+  aktuelle_matrix <- tpm_log
+} else {
+  aktuelle_matrix <- tpm_matrix
+}
+
+colnames_short <- substr(colnames(aktuelle_matrix), 1, 12)
+matrix_3a <- aktuelle_matrix[, colnames_short %in% p_3a, drop = FALSE]
+matrix_3b <- aktuelle_matrix[, colnames_short %in% p_3b, drop = FALSE]
+
+
+mean_3b <- rowMeans(matrix_3b)
+mean_3a <- rowMeans(matrix_3a)
+# Positive = higher in 3B, Negative = higher in 3A
+log2FC <- mean_3b - mean_3a
+
+namen_bereinigt <- gsub("\\..*$", "", names(log2FC))
+
+df_ranked <- data.frame(
+  Gene = namen_bereinigt,
+  Log2FC = log2FC,
+  stringsAsFactors = FALSE
+)
+
+df_ranked_unique <- df_ranked %>%
+  group_by(Gene) %>%
+  summarize(Log2FC = mean(Log2FC, na.rm = TRUE)) %>%
+  ungroup() %>%
+  filter(Gene != "" & !is.na(Gene))
+
+ranked_genes <- df_ranked_unique$Log2FC
+names(ranked_genes) <- df_ranked_unique$Gene
+ranked_genes <- sort(ranked_genes, decreasing = TRUE)
+
+# 3. saving of GEN-SETS (MSigDB Hallmarks)
+msig_human <- msigdbr(species = "Homo sapiens", category = "H")
+pathways_list <- split(msig_human$ensembl_gene, msig_human$gs_name)
+
+# 4. GSEA calculations
+
+set.seed(42)
+gsea_ergebnisse <- fgsea(pathways = pathways_list, 
+                         stats = ranked_genes,
+                         minSize = 15,
+                         maxSize = 500)
+
+gsea_signifikant <- gsea_ergebnisse %>% filter(pval < 0.05)
+
+if(nrow(gsea_signifikant) > 0) {
+  
+  # The strongest positive pathways (Aktive in 3B)
+  top_pos <- gsea_signifikant %>% 
+    filter(NES > 0) %>% 
+    arrange(desc(NES)) %>% 
+    head(10)
+  
+  # The strongest negative pathways (Aktive in 3A)
+  top_neg <- gsea_signifikant %>% 
+    filter(NES < 0) %>% 
+    arrange(NES) %>% 
+    head(10)
+  
+ 
+  top_plots <- rbind(top_pos, top_neg)
+  
+  top_plots$pathway_clean <- gsub("HALLMARK_", "", top_plots$pathway)
+  top_plots$pathway_clean <- gsub("_", " ", top_plots$pathway_clean) 
+  
+
+  # Visualisation 
+  
+  ggplot(top_plots, aes(x = NES, y = reorder(pathway_clean, NES), fill = NES > 0)) +
+    geom_col(color = "black", size = 0.2) +
+    
+   
+  # Positive values are allocated to the 3A bars and the negative values to the 3B bar
+    
+    scale_fill_manual(values = c("TRUE" = "#FC4E07", "FALSE" = "#8624F5"),
+                      labels = c("Aktive in 3A (surviving)", "Aktive in 3B (High-Risk)")) +
+    labs(
+      title = "GSEA Cluster 3A vs. 3B",
+      subtitle = "Signifikance p < 0.05",
+      x = "Normalized Enrichment Score (NES)",
+      y = "Pathway",
+      fill = NULL
+     
+    ) +
+    
+    # automated design element: vertical line and stacking
+    
+    geom_vline(xintercept = 0, linetype = "dashed", color = "grey40") +
+    theme_bw() +
+    theme(
+      axis.text.y = element_text(size = 9, face = "bold"),
+      plot.title = element_text(face = "bold", size = 12),
+      legend.position = "bottom",
+      plot.margin = margin(t = 10, r = 10, b = 10, l = 20, unit = "pt") 
+    )
+
+}
+```

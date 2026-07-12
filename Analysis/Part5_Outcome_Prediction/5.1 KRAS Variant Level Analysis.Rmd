@@ -1,8 +1,27 @@
 ---
 title: "5.1 KRAS Variant-level Analysis"
-authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
-output: html_document
+author: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
 ---
+
+```{r setup, include=FALSE}
+library(TCGAbiolinks)
+library(maftools)
+library(SummarizedExperiment)
+library(RTCGAToolbox)
+
+# Load the workspace generated during the 2.0 analysis step
+load("../../sCNA_Analysis_workspace.RData")
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE
+)
+```
 
 Do different KRAS amino acid substitutions produce different downstream transcriptional outputs?
 KRAS is mutated in around 90% of PAAD patients, but what are its specific substitutions? Those matter greatly. 
@@ -41,7 +60,7 @@ confirms G12D, G12R and G12V as most prominent subtypes
 general, applied on all KRAS mutations/subtypes
 ```{r}
 # VAF = alternative allele reads / total depth
-#tells us what fraction of sequencing reads carry the mutation
+# tells us what fraction of sequencing reads carry the mutation
 kras_mutations$VAF <- kras_mutations$t_alt_count / kras_mutations$t_depth
 
 summary(kras_mutations$VAF)
@@ -87,8 +106,9 @@ boxplot(VAF ~ variant_group,
         ylab = "Variant Allele Fraction (VAF)",
         outline = TRUE)
 
-#abline 0,5 added, since patients above this line could have lost their wildtype allele (LOH). This leaves only one mutant copy. 
-#See 2.6 for further two hit analysis 
+# abline 0,5 added, since patients above this line could have lost their wildtype allele
+# (LOH). This leaves only one mutant copy. 
+# See 2.6 for further two hit analysis 
 abline(h = 0.5, col = "black", lty = 2, lwd = 1)
 legend("topright",
        legend = "VAF = 0.5 (heterozygous threshold)",
@@ -101,11 +121,12 @@ For G12D/V/R, the distributions are rather similar, having a median well below 0
 There is still a wide spread in all groups, suggesting variable tumor cellularity across patients 
 
 
-#The Kruskal-Wallis test 
+# The Kruskal-Wallis test 
 is a non-parametric statistical test used to determine whether there is a statistically significant difference between the medians of three or more independent groups
 further, it is robust to outliers and in compariso to the Mann-Whitney U test which we already know, it can compare more than two groups at once 
 ```{r}
-#we will only work with the three prominent subgroups since the other two are to small for a meaningful comparison
+# we will only work with the three prominent subgroups since the other two are to small
+# for a meaningful comparison
 kras_test <- kras_mutations[kras_mutations$variant_group != "G12C" & 
                              kras_mutations$variant_group != "Other", ]
 
@@ -117,14 +138,15 @@ p-value of 0.465 is not significant. The three main groups do not show meaningfu
 - equaly dominant in respective tumor, no variant is under stronger clonal selection than others based on VAF
 
 
-#Comparison between variant groups 
+# Comparison between variant groups 
 ```{r}
-#we need to prepare the TMP Matrix and define thne RAS pathway genes 
+# we need to prepare the TMP Matrix and define thne RAS pathway genes 
 # Log2 transform TPM for better distribution (standard)
 # Adding 1 avoids log(0)
 tpm_log <- log2(tpm_matrix + 1)
 
-# Defining canonical RAS/MAPK effector pathway genes which are usually mutated in KRAS in general 
+# Defining canonical RAS/MAPK effector pathway genes which are usually mutated in KRAS 
+# in general 
 ras_genes <- c("KRAS", "HRAS", "NRAS", "BRAF", "RAF1", 
                "MAP2K1", "MAP2K2", "MAPK1", "MAPK3",
                "PIK3CA", "AKT1", "MTOR", "EGFR", "ERBB2")
@@ -166,7 +188,8 @@ tpm_barcodes <- substr(colnames(tpm_log), 1, 12)
 # Creating a variant group lookup from kras_mutations
 # We choose one entry per patient
 kras_variant_df <- kras_mutations[!duplicated(kras_mutations$short_barcode), 
- #!duplicated helps us avoid duplicating some patients in the analysis since some may have multiple KRAS mutations. We only keep the first entry  
+ #!duplicated helps us avoid duplicating some patients in the analysis since some may 
+ # have multiple KRAS mutations. We only keep the first entry  
                                    c("short_barcode", "variant_group", "VAF")]
 
 # We need to find patients with both TPM and KRAS variant information
@@ -210,7 +233,8 @@ kw_results <- lapply(ras_genes, function(gene) {
 
 kw_df <- do.call(rbind, kw_results)
 
-# Benjamini-Hochberg correction (we are running 14 tests simultaneously (one per Kras gene), false discovery rate control needed)
+# Benjamini-Hochberg correction (we are running 14 tests simultaneously (one per Kras 
+# gene), false discovery rate control needed)
 kw_df$P_adjusted <- p.adjust(kw_df$P_value, method = "BH")
 kw_df$P_adjusted <- round(kw_df$P_adjusted, 4)
 
@@ -223,7 +247,7 @@ Known biological differences in Kras variants show no significant difference in 
 
 
 
-#VAF vs RAS pathway expression correlation
+# VAF vs RAS pathway expression correlation
 Does a higher VAF correlate with stronger pathway activation?
 ```{r}
 # Matching of VAF to TPM patients
@@ -249,7 +273,7 @@ print(vaf_cor_df)
 VAF does not significantly correlate with RAS pathway gene expression, indicating  that mutant KRAS allele fraction alone does not linearly predict transcriptional pathway output in our samples
 
 
-#Visualization of KRAS Findings 
+# Visualization of KRAS Findings 
 
 KRAS variant frequency as a bar chart
 ```{r}
@@ -321,7 +345,7 @@ heatmap(group_means,
 par(mar = c(8, 1, 4, 4))
 legend_vals <- seq(-2, 2, length.out = 10)
 image(matrix(legend_vals, nrow = 1),
-      col = col_palette,
+      col = colorRampPalette(c("#2166AC", "white", "#D6604D"))(50),
       axes = FALSE)
 axis(4,
      at = seq(0, 1, length.out = 5),
@@ -329,10 +353,10 @@ axis(4,
      las = 2,
      cex.axis = 0.9)
 mtext("Z-score", side = 4, line = 3, cex = 0.9)
-#z score is usual heatmap score representing 2 standard deviations below/above mean value 
+# z score is usual heatmap score representing 2 standard deviations below/above mean value 
 ```
 
-#Summary: 
+# Summary: 
 
 We wanted to analyze: 
 
@@ -357,3 +381,10 @@ all of those results make sense based on published literature.
 to note: only 99 of our patients had both TPM and KRAS variant data - slimming down our statistical power 
 
 
+### Saving the workspace
+
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../KRAS_Analysis_workspace.RData")
+```

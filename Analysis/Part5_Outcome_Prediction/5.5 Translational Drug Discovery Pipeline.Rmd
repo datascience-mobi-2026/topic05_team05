@@ -1,9 +1,27 @@
 ---
 title: "5.5 Translational Drug Discovery Pipeline"
-authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
-output: html_document
+author: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
 ---
 
+```{r setup, include=FALSE}
+library(TCGAbiolinks)
+library(maftools)
+library(SummarizedExperiment)
+library(RTCGAToolbox)
+
+# Load the workspace generated during the 5.4 analysis step
+load("../../NMF_Analysis_workspace.RData")
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE
+)
+```
 
 While transcriptomic classification using Non-Negative Matrix Factorization (NMF) provides valuable insight into the biological heterogeneity of pancreatic cancer, translating these expression patterns into viable clinical options represents a fundamental challenge in precision oncology. To bridge this gap, this section deploys the "oncoPredict" machine learning pipeline. 
 By utilizing ridge-regression models trained on large-scale baseline drug screening data from the Cancer Therapeutics Response Portal (CTRP), we project half-maximal inhibitory concentration (IC50) phenotypes directly onto our patient cohort profiles. 
@@ -15,32 +33,37 @@ Our primary objectives are to:
 
 
 
-Before proceeding, it is necesarry to have run the previous Rmd "5.4-non-negative Matrix Factorisation" just as "2.0 sCNA Analysis". 
+Before proceeding, it is necesarry to have run the previous Rmd "5.4 Non-negative Matrix Factorisation" just as "2.0 sCNA Analysis". 
 
 
 
 
-#Download and Preparation of neeeded packages and libraries
+# Download and Preparation of neeeded packages and libraries
 
 Since we are now downloading and running a lot of data, we will start to include messages which will be displayed in the console. They do not serve any function but inform the user of what R is doing. It helps understanding what is taking so much time and reassures the user that the computer hasnt crashed.  
 
 Important note: Downloading the data straight from the website might not work. In that case, please skip this chunk and run the next one. Do not run the second chunk if this one worked 
-```{r}
-# Installing and loading necessary downloading packages. Utils is a basic R package and should already be pre-installed, this step is taken as a precaution. It acts as a downloader/unzipper etc.  
+```{r, eval=FALSE}
+# Installing and loading necessary downloading packages. Utils is a basic R package and 
+# should already be pre-installed, this step is taken as a precaution. It acts as a 
+# downloader/unzipper etc.  
 if (!require("utils")) install.packages("utils")
 
-# Defining the remote URLs provided by the oncoPredict developers for CTRP v2. These are the direct internet links to raw data files hosted by the Open Science Framework. 
+# Defining the remote URLs provided by the oncoPredict developers for CTRP v2. These are
+# the direct internet links to raw data files hosted by the Open Science Framework. 
 ctrp_expr_url <- "https://osf.io/download/36qg7/"  # CTRP training expression matrix
 ctrp_drug_url <- "https://osf.io/download/74v8c/"  # CTRP drug response (AUC/IC50) matrix
 
-#Creating temporary file paths to download into since we are handling massive matrices. We do not want to permanently download all this data, so we create a hidden, temporary file path in the RAM cache. After using the data, it will be deleted after closing R. 
+# Creating temporary file paths to download into since we are handling massive matrices. 
+# We do not want to permanently download all this data, so we create a hidden, temporary 
+# file path in the RAM cache. After using the data, it will be deleted after closing R. 
 temp_expr <- tempfile(fileext = ".RData")
 temp_drug <- tempfile(fileext = ".RData")
 
-#Downloading the files. Since its a lot of data, this may take a while 
+# Downloading the files. Since its a lot of data, this may take a while 
 message("Downloading CTRP Expression Matrix (this might take a moment)...")
 download.file(ctrp_expr_url, destfile = temp_expr, mode = "wb") 
-#wb= weblink, copying it from there and putting it into our temporary file 
+# wb= weblink, copying it from there and putting it into our temporary file 
 
 message("Downloading CTRP Drug Response Matrix...")
 download.file(ctrp_drug_url, destfile = temp_drug, mode = "wb")
@@ -50,7 +73,7 @@ download.file(ctrp_drug_url, destfile = temp_drug, mode = "wb")
 load(temp_expr)
 load(temp_drug)
 
-#Verifying the download
+# Verifying the download
 message("CTRP Data successfully loaded!") # because we want to be sure everything worked 
 print(dim(trainingExpr)) # Shows Genes x Cell Lines
 print(dim(trainingPeno)) # Shows Cell Lines x Drugs
@@ -64,11 +87,14 @@ One needs to manually download the Zip File. To do this, use the link : https://
 and paste it into your browser. the download will start automatically. The zip file needs to be unzipped in a next step. 
 The File stemms from the OSF website, the one we would have downloaded from in the previous chunk. 
 ```{r}
-# Installing and loading necessary downloading packages. Utils is a basic R package and should already be pre-installed, this step is taken as a precaution. It acts as a downloader/unzipper etc.  
+# Installing and loading necessary downloading packages. Utils is a basic R package and 
+# should already be pre-installed, this step is taken as a precaution. It acts as a 
+# downloader/unzipper etc.  
 if (!require("utils")) install.packages("utils")
 
 # LOCAL FILES (Instead of remote URLs like in the first chunk)
-# A popup window will appear for each. Select downloaded files needed. they will be in Data Files > Training Data  
+# A popup window will appear for each. Select downloaded files needed. they will be in
+# Data Files > Training Data  
 message("POPUP WINDOW: Please select 'CTRP2_Expr (TPM, not log transformed).rds' file...")
 local_expr_path <- file.choose()
 
@@ -81,7 +107,7 @@ local_drug_path <- file.choose()
 trainingExpr <- readRDS(local_expr_path)
 trainingPeno <- readRDS(local_drug_path)
 
-#Verifying the download
+# Verifying the download
 message("CTRP Data successfully loaded!") # because we want to be sure everything worked 
 print(dim(trainingExpr)) # Shows Genes x Cell Lines
 print(dim(trainingPeno)) # Shows Cell Lines x Drugs
@@ -113,30 +139,35 @@ print(head(rownames(tpm_matrix), 5))
 ```
 
 
-#Running Oncopredict 
+# Running Oncopredict 
 This may take a while and that is completely normal, preogress will be observable. 
 ```{r}
-#Matching Gene names: 
-#Training data uses Gene symbols while tpm data uses Ensembl IDs. We therefore match the Ensembl IDs to their Gene symbols found in data_se
+# Matching Gene names: 
+# Training data uses Gene symbols while tpm data uses Ensembl IDs. We therefore match 
+# the Ensembl IDs to their Gene symbols found in data_se
 
 # Extracting data_se from original SummarizedExperiment object
 gene_mapping <- as.data.frame(rowData(data_se))
 # Matching the current Ensembl IDs to their official Gene Symbols (gene_name)
-matched_symbols <- gene_mapping$gene_name[match(rownames(tpm_matrix), gene_mapping$gene_id)]
+matched_symbols <- gene_mapping$gene_name[
+  match(rownames(tpm_matrix), gene_mapping$gene_id)
+  ]
 
 # If a gene symbol is missing or duplicated, we keep its original ID to prevent errors
-final_gene_names <- ifelse(is.na(matched_symbols) | matched_symbols == "", rownames(tpm_matrix), matched_symbols)
+final_gene_names <- ifelse(is.na(matched_symbols) | matched_symbols == "", 
+                           rownames(tpm_matrix), matched_symbols)
 
-# Assigning the new clean Gene Symbols as the row names of matrix, ensuring both needed matrices have the same output
+# Assigning the new clean Gene Symbols as the row names of matrix, ensuring both needed
+# matrices have the same output
 rownames(tpm_matrix) <- final_gene_names
 
 # Removing duplicates and NAs
 
 # Removing row if missing gene name
 tpm_matrix <- tpm_matrix[!is.na(rownames(tpm_matrix)), ] 
-#Calculateing the average expression for every single row in patient data
+# Calculateing the average expression for every single row in patient data
 row_means <- rowMeans(tpm_matrix) 
-#Sorting entire matrix from highest-expressed genes to lowest-expressed genes
+# Sorting entire matrix from highest-expressed genes to lowest-expressed genes
 tpm_matrix <- tpm_matrix[order(row_means, decreasing = TRUE), ]
 # If a gene symbol is duplicated -> keep only the first (highest-expressed) copy
 tpm_matrix <- tpm_matrix[!duplicated(rownames(tpm_matrix)), ]
@@ -147,7 +178,8 @@ common_genes <- intersect(rownames(trainingExpr), rownames(tpm_matrix))
 
 # Calculating variance on the training cell lines 
 training_vars <- apply(trainingExpr[common_genes, ], 1, var)
-top_var_genes <- names(sort(training_vars, decreasing = TRUE))[1:2000] # sorting and picking the top 2000 genes
+top_var_genes <- names(sort(training_vars, decreasing = TRUE))[1:2000] 
+# sorting and picking the top 2000 genes
 
 # Subset BOTH matrices to only include these 2,000 genes
 trainingExpr_subset <- trainingExpr[top_var_genes, ]
@@ -158,7 +190,8 @@ class(tpm_subset)   <- "numeric"
 # Introducting and running OncoPredict
 library(oncoPredict)
 
-message("Running oncoPredict with a slimmed-down 2,000 gene matrix...")#so that we know everything prior worked
+message("Running oncoPredict with a slimmed-down 2,000 gene matrix...")
+# so that we know everything prior worked
 
 # This is the official calculation function 
 predicted_sensitivities <- calcPhenotype(
@@ -167,14 +200,16 @@ predicted_sensitivities <- calcPhenotype(
   testExprData = tpm_subset,                  # only 2,000 genes  
   batchCorrect = "eb",                        # ComBat/ Empirical Bayes                                                       batch correction
   removeLowVaryingGenes = 0.2,          
-  minNumSamples = 10,                      # Keeps only drugs tested on 10                                            or more cell lines to ensure                                                reproducability
-  printOutput = TRUE,                     # Shows processing logs in console                                             to follow the progress         
+  minNumSamples = 10,                      # Keeps only drugs tested on 10 or more
+                                           # cell lines to ensure reproducability
+  printOutput = TRUE,                      # Shows processing logs in console                                             to follow the progress         
   removeLowVaringGenesFrom = "homogenizeData" 
 )
 
 # Verify the final spreadsheet shape (Patients x Drugs)
 message("Pipeline finished successfully!") 
-print(dim(predicted_sensitivities)) #this were our calculated predicted sensitiviies will be stored
+print(dim(predicted_sensitivities)) # this were our calculated predicted sensitiviies 
+                                    # will be stored
 ```
 Additional explanation of Batch Effect:
 non-biological noise that occurs when samples are handled, processed, or sequenced under different conditions. We will combine trining dta (cell lines grown in a lab) with Test Data (tisue from patients)
@@ -227,18 +262,21 @@ merged_drug_clinical <- merge(patient_drug_mapping, drug_df, by = "short_barcode
 Kruskal-wallis and Dunns Post Hoc Test 
 (for more informations on those, see 5.4)
 ```{r}
-#Kruskal wallis
+# Kruskal wallis
 
 # Looping through every drug column to test if sensitivity differs across 5 groups
 drug_names <- colnames(nmf_drug_mat)
-kruskal_results <- data.frame(Drug = character(), p_value = numeric(), stringsAsFactors = FALSE)
+kruskal_results <- data.frame(Drug = character(), 
+                              p_value = numeric(), 
+                              stringsAsFactors = FALSE)
 
 for (drug in drug_names) {
-  # Running the exact same Kruskal-Wallis test structure as in 5.6 for  TMB/FGA 
+  # Running the exact same Kruskal-Wallis test structure as in 5.4 for TMB/FGA 
   formula_str <- as.formula(paste0("`", drug, "` ~ nmf_group"))
   kw_test <- kruskal.test(formula_str, data = merged_drug_clinical)
   
-  kruskal_results <- rbind(kruskal_results, data.frame(Drug = drug, p_value = kw_test$p.value))
+  kruskal_results <- rbind(kruskal_results, 
+                           data.frame(Drug = drug, p_value = kw_test$p.value))
 }
 
 # Applying Benjamini-Hochberg (BH) correction 
@@ -251,8 +289,8 @@ print(head(top_significant_drugs, 5))
 
 
 
-#Dunns Post Hoc test 
-#same code as in 5.4
+# Dunns Post Hoc test 
+# same code as in 5.4
 target_drug <- top_significant_drugs$Drug[1]
 dunn_formula <- as.formula(paste0("`", target_drug, "` ~ nmf_group"))
 dunn_drug <- dunn_test(merged_drug_clinical, 
@@ -295,8 +333,10 @@ pheatmap(pheatmap_input,
          show_rownames = TRUE,  # drug names printed next to rows
          show_colnames = TRUE,  # 5 cluster names printed at the bottom
          color = colorRampPalette(c("white", "#FDDBC7", "#D6604D", "#B2182B"))(100), 
-         main = "Predicted Drug Sensitivity Profiles per NMF Component (PAAD)\n[ Z-score of Predicted IC50: White = Highly Sensitive | Deep Red = Highly Resistant ]")
-# /n splits title into lines for structure. explaination is added since it might seem counterintuitive otherwise 
+         main = "Predicted Drug Sensitivity Profiles per NMF Component (PAAD)\n
+         [ Z-score of Predicted IC50: White = Highly Sensitive | Deep Red = Highly Resistant ]")
+# /n splits title into lines for structure. explaination is added since it might seem 
+# counterintuitive otherwise 
 ```
 
 
@@ -330,7 +370,7 @@ Might explain good survival rate
 
 
 
-#sensitivity test 
+# sensitivity test 
 since C1 did skew our survivability results in 5.4, we will se if the same effect will be seen in the drug prediction pipeline 
 Since it will basically be the same code as above with the exclusion of C1, we will run this as one big chunk
 ```{r}
@@ -345,7 +385,9 @@ merged_drug_filtered$nmf_group <- drop1digits <- factor(merged_drug_filtered$nmf
 # Redoing kruskal and dunns test without C1
 
 # Creating new store for the filtered statistical results
-filtered_kruskal_results <- data.frame(Drug = character(), p_value = numeric(), stringsAsFactors = FALSE)
+filtered_kruskal_results <- data.frame(Drug = character(), 
+                                       p_value = numeric(), 
+                                       stringsAsFactors = FALSE)
 
 # Re-running the Kruskal-Wallis loop across all drugs using the filtered dataset
 for (drug in drug_names) {
@@ -353,14 +395,18 @@ for (drug in drug_names) {
   kw_test_filtered <- kruskal.test(formula_str, data = merged_drug_filtered)
   
   filtered_kruskal_results <- rbind(filtered_kruskal_results, 
-                                    data.frame(Drug = drug, p_value = kw_test_filtered$p.value))
+                                    data.frame(Drug = drug, 
+                                               p_value = kw_test_filtered$p.value))
 }
 
 # Applying Benjamini-Hochberg correction 
-filtered_kruskal_results$p.adj <- p.adjust(filtered_kruskal_results$p_value, method = "BH")
+filtered_kruskal_results$p.adj <- p.adjust(filtered_kruskal_results$p_value, 
+                                           method = "BH")
 
 # Sorting to find the top most significantly differentiated drugs among true PDAC tumors
-top_sig_filtered_drugs <- filtered_kruskal_results[order(filtered_kruskal_results$p.adj), ]
+top_sig_filtered_drugs <- filtered_kruskal_results[
+  order(filtered_kruskal_results$p.adj), 
+  ]
 
 
 # Comparing top drug before vs. after C1 exclusion
@@ -369,7 +415,9 @@ top_sig_filtered_drugs <- filtered_kruskal_results[order(filtered_kruskal_result
 original_top_drug <- top_significant_drugs$Drug[1]
 
 orig_p <- top_significant_drugs$p.adj[1]
-filt_p <- filtered_kruskal_results$p.adj[filtered_kruskal_results$Drug == original_top_drug]
+filt_p <- filtered_kruskal_results$p.adj[
+  filtered_kruskal_results$Drug == original_top_drug
+  ]
 
 cat("\n--- Sensitivity Test Results for Top Drug:", original_top_drug, "---\n")
 cat("Original Adjusted p-value (All 5 Components):", round(orig_p, 6), "\n")
@@ -401,7 +449,8 @@ pheatmap(t(filtered_heatmap_data),
          show_rownames = TRUE,  
          show_colnames = TRUE,  
          color = colorRampPalette(c("white", "#FDDBC7", "#D6604D", "#B2182B"))(100), 
-         main = "PDAC Drug Sensitivity Profiles (Sensitivity Analysis: Component 1 Excluded)\n[ Z-score of Predicted IC50: White = Highly Sensitive | Deep Red = Highly Resistant ]")
+         main = "PDAC Drug Sensitivity Profiles (Sensitivity Analysis: Component 1 Excluded)\n
+         [ Z-score of Predicted IC50: White = Highly Sensitive | Deep Red = Highly Resistant ]")
 ```
 Interpretation of adjusted p-values: 
 p-value stayed the same both before and after dropping Component 1
@@ -439,16 +488,21 @@ rownames(group_drug_means) <- paste0("C", group_drug_means$Group)
 group_drug_means$Group <- NULL
 
 # Finding the drug that has the lowest absolute predicted IC50 score for each component 
-best_drugs_per_subtype <- data.frame(Subtype = character(), Best_Drug = character(), Mean_IC50 = numeric())
+best_drugs_per_subtype <- data.frame(Subtype = character(), 
+                                     Best_Drug = character(), 
+                                     Mean_IC50 = numeric())
 
 for(subtype in rownames(group_drug_means)) {
-  # Finding the column (drug) with the minimum average IC50 value for this specific row (subtype)
+  # Finding the column (drug) with the minimum average IC50 value for this specific row 
+  # (subtype)
   best_drug_idx <- which.min(group_drug_means[subtype, ])
   best_drug_name <- colnames(group_drug_means)[best_drug_idx]
   min_ic50_val   <- group_drug_means[subtype, best_drug_idx]
   
   best_drugs_per_subtype <- rbind(best_drugs_per_subtype, 
-                                  data.frame(Subtype = subtype, Best_Drug = best_drug_name, Mean_IC50 = min_ic50_val))
+                                  data.frame(Subtype = subtype, 
+                                             Best_Drug = best_drug_name, 
+                                             Mean_IC50 = min_ic50_val))
 }
 
 print(best_drugs_per_subtype)
@@ -463,7 +517,7 @@ Given its pan-toxic character,it is historically limited in the clinic due to sy
 In a next step, we will therefore exclude Leptomycin B. Even though its selection across the board highlights that targeting nuclear export mechanisms remains a highly potent therapeutic vulnerability across all PDAC phenotypes, it is not an "useful" drug 
 
 It would be interesting to find component specific drugs. 
-#best drug for each subtype excluding Leptomycin B
+# best drug for each subtype excluding Leptomycin B
 ```{r}
 # Identifying all drug columns excluding Leptomycin B
 selective_drug_names <- setdiff(drug_names, "leptomycin B")
@@ -477,7 +531,9 @@ rownames(selective_group_means) <- paste0("C", selective_group_means$Group)
 selective_group_means$Group <- NULL
 
 # Extracting the true top selective drug for each individual component
-best_selective_drugs <- data.frame(Subtype = character(), Best_Drug = character(), Mean_IC50 = numeric())
+best_selective_drugs <- data.frame(Subtype = character(), 
+                                   Best_Drug = character(), 
+                                   Mean_IC50 = numeric())
 
 for(subtype in rownames(selective_group_means)) {
   best_drug_idx <- which.min(selective_group_means[subtype, ])
@@ -485,7 +541,9 @@ for(subtype in rownames(selective_group_means)) {
   min_ic50_val   <- selective_group_means[subtype, best_drug_idx]
   
   best_selective_drugs <- rbind(best_selective_drugs, 
-                                  data.frame(Subtype = subtype, Best_Drug = best_drug_name, Mean_IC50 = min_ic50_val))
+                                  data.frame(Subtype = subtype, 
+                                             Best_Drug = best_drug_name, 
+                                             Mean_IC50 = min_ic50_val))
 }
 
 print(best_selective_drugs)
@@ -501,11 +559,16 @@ At1337 is a long-acting, second-generation small molecule inhibitor that targets
 
 
 In addition to that, we will take a look at our driver mutations 
-#Driver mutation target screening 
+# Driver mutation target screening 
 ```{r}
-# We will test KRAS and TP53 since they defined malignant identity in C2 and C5 in part 5.6 
+# We will test KRAS and TP53 since they defined malignant identity in C2 and C5 in 
+# part 5.4 
 drivers_to_test <- c("KRAS_mut", "TP53_mut")
-driver_screen_results <- data.frame(Driver = character(), Drug = character(), p_val = numeric(), Direction = character(), stringsAsFactors = FALSE)
+driver_screen_results <- data.frame(Driver = character(), 
+                                    Drug = character(), 
+                                    p_val = numeric(), 
+                                    Direction = character(), 
+                                    stringsAsFactors = FALSE)
 
 for(driver in drivers_to_test) {
   # Only testing patients where we actually have mutation data available
@@ -513,20 +576,27 @@ for(driver in drivers_to_test) {
   
   for(drug in drug_names) {
     # Extracting the numeric vector of drug scores for Mutants vs Wildtypes directly
-    scores_wt  <- valid_patients[[drug]][valid_patients[[driver]] == 0] #wildtype will be scored as 0 and mutated as 1 
+    scores_wt  <- valid_patients[[drug]][valid_patients[[driver]] == 0] 
+    # wildtype will be scored as 0 and mutated as 1 
     scores_mut <- valid_patients[[drug]][valid_patients[[driver]] == 1]
     
     # Only running the test if we have data points in both groups
     if(length(scores_wt) > 0 & length(scores_mut) > 0) {
       stat_test <- wilcox.test(scores_mut, scores_wt)
       
-      # Calculating the direction: do mutants have lower IC50 (sensitive) or higher IC50 (resistant)?
+      # Calculating the direction: do mutants have lower IC50 (sensitive) or higher IC50 
+      # (resistant)?
       mean_wt  <- mean(scores_wt)
       mean_mut <- mean(scores_mut)
-      direction_str <- ifelse(mean_mut < mean_wt, "Mutant is More Sensitive", "Mutant is More Resistant")
+      direction_str <- ifelse(mean_mut < mean_wt, 
+                              "Mutant is More Sensitive", 
+                              "Mutant is More Resistant")
       
       driver_screen_results <- rbind(driver_screen_results, 
-                                     data.frame(Driver = driver, Drug = drug, p_val = stat_test$p.value, Direction = direction_str))
+                                     data.frame(Driver = driver, 
+                                                Drug = drug, 
+                                                p_val = stat_test$p.value, 
+                                                Direction = direction_str))
     }
   }
 }
@@ -535,13 +605,17 @@ for(driver in drivers_to_test) {
 driver_screen_results$p.adj <- p.adjust(driver_screen_results$p_val, method = "BH")
 
 # Filter for highly significant hits where the mutant tumor is actually vulnerable
-vulnerable_mutant_hits <- subset(driver_screen_results, p.adj < 0.05 & Direction == "Mutant is More Sensitive")
-top_driver_vulnerabilities <- vulnerable_mutant_hits[order(vulnerable_mutant_hits$p.adj), ]
+vulnerable_mutant_hits <- subset(driver_screen_results, p.adj < 0.05 & 
+                                   Direction == "Mutant is More Sensitive")
+top_driver_vulnerabilities <- vulnerable_mutant_hits[
+  order(vulnerable_mutant_hits$p.adj), 
+  ]
 
 print("--- Top Drugs that Selectively Target Driver Mutations ---")
 if(nrow(top_driver_vulnerabilities) == 0) {
-  print("No single drug passed the BH-corrected sensitivity threshold for mutants, showing standard resistance profiles.")
-  #this is added since this result is highly likely 
+  print("No single drug passed the BH-corrected sensitivity threshold for mutants, 
+        showing standard resistance profiles.")
+  # this is added since this result is highly likely 
 } else {
   print(head(top_driver_vulnerabilities, 10))
 }
@@ -558,7 +632,7 @@ Since both Kras and TP53 mutations are highly complex, so is the drug therapy, t
 
 
 
-#Results
+# Results
 
 In summary, this translational pipeline successfully advanced our descriptive molecular subtyping into concrete, data-driven therapeutic strategies. Global cross-cohort screening initially revealed an absolute segregation between a hyper-sensitive microenvironment cluster (notably the immune-dense C4 cohort) and a highly chemoresistant malignant epithelial block consisting of C2 (Classical) and C5 (Basal-like) tumors. 
 

@@ -1,0 +1,80 @@
+---
+title: "4.4 Trans Effects"
+authors: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
+date: "2026-05-04"
+---
+
+17.Trans effects were detected
+
+The Idea was to analyze whether SMAD activity drives Epithelial-to-Mesenchymal Transition (EMT) fueling the aggressive nature of the tumor.
+In fact, using the Median Split method it was shown that active SMAD4 lead to a significantly higher EMT, despite the fact that SMAD4 is condidered a Tumor Suppressor Gene.
+
+```{r}
+
+# The global environment is evaluated to find a comprehensive expression dataset.
+
+df_source <- if (exists("df_expr")) df_expr else if (exists("data_all")) data_all else df_aktiv
+
+# Gene markers are assigned dynamically based on the verified source columns.
+requested_mesenchymal <- c("VIM", "CDH2", "FN1", "SNAI1", "TWIST1", "ZEB1")
+requested_epithelial  <- c("CDH1", "EPCAM")
+
+mesenchymal_genes <- requested_mesenchymal[requested_mesenchymal %in% colnames(df_source)]
+epithelial_genes  <- requested_epithelial[requested_epithelial %in% colnames(df_source)]
+
+#  EMT score is calculated if structural markers are completely missing.
+
+if (length(mesenchymal_genes) == 0 || length(epithelial_genes) == 0) {
+  # MYC is leveraged as a mesenchymal driver, while CDKN2A serves as the epithelial reference.
+  mean_mesenchymal <- df_source$MYC
+  mean_epithelial  <- df_source$CDKN2A
+  formula_text     <- "Formula: MYC (Mesenchymal Proxy) - CDKN2A (Epithelial Reference)"
+} else {
+  # Standard rowwise pooling is performed if the full omics array is accessible.
+  mean_mesenchymal <- rowMeans(df_source[, mesenchymal_genes, drop = FALSE], na.rm = TRUE)
+  mean_epithelial  <- rowMeans(df_source[, epithelial_genes, drop = FALSE], na.rm = TRUE)
+  formula_text     <- "Formula: Mean(VIM, CDH2, FN1, SNAI1, TWIST1, ZEB1) - Mean(CDH1, EPCAM)"
+}
+
+# The final score array is attached back to the analysis frame.
+df_aktiv$EMT_Score <- mean_mesenchymal - mean_epithelial
+
+
+# The continuous SMAD4 driver profile is transformed into a binary factor via a median split.
+median_smad4 <- median(df_aktiv$SMAD4, na.rm = TRUE)
+smad4_status <- ifelse(df_aktiv$SMAD4 <= median_smad4, "Altered (Lost)", "Intact")
+smad4_status <- factor(smad4_status, levels = c("Intact", "Altered (Lost)"))
+
+
+# A Wilcoxon rank-sum test is executed across the generated strata.
+stat_test <- wilcox.test(df_aktiv$EMT_Score ~ smad4_status)
+p_val     <- stat_test$p.value
+p_text    <- if(p_val < 0.001) { "p < 0.001" } else { paste0("p = ", round(p_val, 4)) }
+
+# Design instructions
+
+par(mar = c(5, 5, 4, 2), oma = c(0, 0, 2, 0))
+
+# Dual boxplots
+
+boxplot(df_aktiv$EMT_Score ~ smad4_status,
+        xlab = "SMAD4 Status",
+        ylab = "Calculated EMT Score",
+        col = c("#66c2a5", "#fc8d62"), 
+        las = 1,
+        frame.plot = TRUE)
+
+# jitter function: So that the points are not only on two lines
+points(jitter(as.numeric(smad4_status), amount = 0.15), df_aktiv$EMT_Score,
+       pch = 21, bg = rgb(0, 0, 0, 0.15), col = "gray40", cex = 0.7)
+
+
+# Titles
+title(main = "Epithelial-to-Mesenchymal Transition (EMT) Score by SMAD4 Status", 
+      line = 2.5, cex.main = 1.1, font.main = 2)
+mtext(text = formula_text, side = 3, line = 1.3, cex = 0.8, font = 1)
+mtext(text = p_text, side = 3, line = 0.2, cex = 1.0, font = 2)
+
+par(mfrow = c(1, 1))
+
+```

@@ -1,13 +1,31 @@
 ---
-title: "Non-negative Matrix Factorisation (NFM) for Expression Programs"
-authors: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
-output: html_document
+title: "Non-negative Matrix Factorisation"
+author: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
 ---
 
+```{r setup, include=FALSE}
+library(TCGAbiolinks)
+library(maftools)
+library(SummarizedExperiment)
+library(RTCGAToolbox)
 
-#Can we predict cell states, so distinct transcriptional programs currently active in PAAD patients? 
+# Load the workspace generated during the 5.3 analysis step
+load("../../Supervised_Integration_workspace.RData")
 
-To resolve the rigid limitations of classical hard clustering which were previously identified in 3.4 and to capture the true tumor cellular heterogeneity of PAAD, we implemented an unsupervised Non-negative Matrix Factorization (NMF) framework. 
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+# Can we predict cell states, so distinct transcriptional programs currently active in PAAD patients? 
+
+To resolve the rigid limitations of classical hard clustering which were previously identified in 3.3 and to capture the true tumor cellular heterogeneity of PAAD, we implemented an unsupervised Non-negative Matrix Factorization (NMF) framework. 
 Unlike traditional techniques that assign patients to single, isolated clusters (like K-means clustering), NMF operates via 'soft clustering'. This allows the deconstruction of the global expression matrix into additive biological programs active inside each patient simultaneously. This enables us to treat each patient’s tumor not as a uniform entity, but as a fractional blend of multiple cellular profiles. By applying this multi-component framework, we aim to isolate standard healthy tissue background noise and stroma signals from the core, malignant epithelial programs. This provides a significantly cleaner and biologically rigorous foundation for downstream genomic and survival cross-validation.
 
 
@@ -41,7 +59,7 @@ dim(nmf_input)
 ```
 
 
-#choosing the number of components 
+# choosing the number of components 
 We do not know in advance how many programs make up the tumors, so we will run NMF across a range, creating Cophenetic Correlation Plots. 
 
 The point where this metric drops sharply is considered the mathematically "optimal" number of programs.
@@ -51,14 +69,17 @@ The higher the cophenetic correlation, the more stable and more reproducible are
 set.seed(42) #for reproducibility 
 nmf_rank_survey <- nmf(nmf_input,
                         rank = 2:6,
-                        nrun = 10,        # 10 random initialisations per rank since NMF is sensitive to it, running 10 times per rank and testing gives the best and most stable results. 
+                        nrun = 10,        # 10 random initialisations per rank since NMF
+                                          # is sensitive to it, running 10 times per 
+                                          # rank and testing gives the best and most 
+                                          # stable results. 
                         method = "brunet", # standard NMF algorithm
                         .options = "p")    # parallel processing if available
 
 # Plot cophenetic correlation and other quality metrics
 plot(nmf_rank_survey)
 ```
-#Explaination of plots: 
+# Explaination of plots: 
 
 Cophenetic: 
 measures how robustly sample clusters are preserved across multiple NMF runs. A value close to 1.0 means patients always cluster with the exact same peers
@@ -89,13 +110,13 @@ measures how "clean" the matrix weights are. High sparseness means genes belong 
 Here: It rises steadily and plateaus around ranks 4 and 5.
 
 
-#Final verdict: 
+# Final verdict: 
 Looking at the seven plots together, k=2 and k=5 stand out. 
 k=2 is too simplistic for complex cancer biology (usually only differenciates between tumor vs wildtype)
 Rank 5 will thus be chosen 
 
 
-#NFM 
+# NFM 
 ```{r}
 # Rank 5 was chosen as the optimal one 
 optimal_rank <- 5
@@ -103,7 +124,9 @@ optimal_rank <- 5
 set.seed(42)
 nmf_result <- nmf(nmf_input,
                    rank = optimal_rank,
-                   nrun = 30,           # more runs for final stable solution, gives more stable results than the rank survey dor which a lower number was enough 
+                   nrun = 30,           # more runs for final stable solution, gives 
+                                        # more stable results than the rank survey dor 
+                                        # which a lower number was enough 
                    method = "brunet",
                    .options = "p")
 
@@ -129,12 +152,13 @@ H <- coef(nmf_result)
 dim(H)
 
 # Assigning each patient to their dominant component
-patient_groups <- apply(H, 2, which.max) # which.max assigns each patient to the component they score highest on
+patient_groups <- apply(H, 2, which.max) # which.max assigns each patient to the 
+                                         # component they score highest on
 table(patient_groups)
 ```
 
 
-#Top genes per component 
+# Top genes per component 
 The genes with the highest W values for each component are the defining genes of that transcriptional program. 
 ```{r}
 # Top 20 genes per component
@@ -147,7 +171,8 @@ for (comp in 1:optimal_rank) {
 
 Visualizing patient assignments, so matrix H:
 ```{r}
-# we eill use a pheatmap instead of a heatmap for better results (Z-row scaling legend with standard deviation etc.)
+# we eill use a pheatmap instead of a heatmap for better results (Z-row scaling legend 
+# with standard deviation etc.)
 library(pheatmap)
 
  # labeling the rows corresponding to their components
@@ -158,9 +183,12 @@ pheatmap(H,
          cluster_cols = TRUE,   # gropus all 185 patients into clear metagenomic profiles 
          scale = "row",         # Normalizes values across the rows
         
-         show_rownames = TRUE,  # FIXED: This forces the numbers 1-5 to print next to their rows!
-         show_colnames = FALSE, # hiding of patient names since cluster of them would make everything unreadable + it is not useful in this case 
-         color = colorRampPalette(c("white", "#FDDBC7", "#D6604D", "#B2182B"))(100), # creates multi-shade red palette
+         show_rownames = TRUE,  # FIXED: This forces the numbers 1-5 to print next to 
+                                # their rows!
+         show_colnames = FALSE, # hiding of patient names since cluster of them would
+                                # make everything unreadable +  not useful in this case 
+         color = colorRampPalette(c("white", "#FDDBC7", "#D6604D", "#B2182B"))(100), 
+         # creates multi-shade red palette
          main = "NMF Component Activity per Patient (PAAD)")
 ```
 
@@ -193,14 +221,16 @@ Without being told anything about known subtypes, the unsupervised NMF analysis 
 IMPORTANT: Running 2.0 sCNA Analysis previously is necessary for the following steps. Since it is pretty much the whole document we will need, running it is easier than copying the whole code in here. 
 
 
-#Connecting NMF groups to clinical data 
+# Connecting NMF groups to clinical data 
 We used NMF (RNA layer) to untangle our data into 5 distinct biological programs
 Now, we include DNA layer with TMB and FGA (how much of the chromosomal structure is broken/altered)
 We try to prove that RNA groups are completely tied to the underlying DNA damage
 
-#The Big Picture 
+# The Big Picture 
 Is there ANY difference? looking at all 5 groups simultaneously as a single collective system
 ```{r}
+library(survival)
+
 # Getting short barcodes for TPM tumor samples
 tpm_barcodes_nmf <- substr(colnames(nmf_input), 1, 12)
 
@@ -217,13 +247,14 @@ nmf_clinical <- merge(nmf_df, combined_df, by = "short_barcode")
 kruskal.test(FGA ~ nmf_group, data = nmf_clinical)
 
 # Comparing TMB between NMF groups (done in 2.0)
-# kruskal Wallis test chosen since there are more than two groups and it is a non-normal distribution
+# kruskal Wallis test chosen since there are more than two groups and it is a non-normal 
+# distribution
 kruskal.test(TMB ~ nmf_group, data = nmf_clinical)
 
 # Comparing survival between NMF groups via a kaplan meier plot
 km_nmf <- survfit(Surv(survival_time, event) ~ nmf_group,
                    data = nmf_clinical)
-#log-rank test standard for comparing survival curves 
+# log-rank test standard for comparing survival curves 
 # no BH corecction needed since we do not repeat tests of the same hypothesis 
 log_rank_nmf <- survdiff(Surv(survival_time, event) ~ nmf_group,
                           data = nmf_clinical)
@@ -283,11 +314,11 @@ with p = 0.0244 (<0,05), our results are statstically significant
 
 
 
-#The Details 
+# The Details 
 The previous test looked at TMB and FGA overall, not for specific components.
 Now we look at the individual matchups, comparing each component with each other. 
 
-#TMB and FGA Summary statistics per component
+# TMB and FGA Summary statistics per component
 Just to have an overview 
 ```{r}
 # Median TMB and FGA per component
@@ -308,7 +339,7 @@ library(rstatix)
 ```
 
 
-#Dunn's post-hoc test for TMB and FGA
+# Dunn's post-hoc test for TMB and FGA
 The Kruskal-Wallis test was a global test, so after this = 'post hoc'. 
 Dunns test will 
 rank the data (clustering patients together)
@@ -329,11 +360,12 @@ print(dunn_fga)
 ```
 
 
-#Vizualisation of TMB analsysis 
+# Vizualisation of TMB analsysis 
 ```{r}
 component_colors <- c("#E41A1C", "#377EB8", "#4DAF4A", "#FF7F00", "#984EA3")
 
-# Removing hypermutator for cleaner visualization, always done in all of our other analysis 
+# Removing hypermutator for cleaner visualization, always done in all of our other 
+# analysis 
 tmb_plot_df <- nmf_clinical[nmf_clinical$TMB <= 10, ]
 
 boxplot(TMB ~ nmf_group,
@@ -342,7 +374,11 @@ boxplot(TMB ~ nmf_group,
         main = "TMB by NMF Transcriptional Component (PAAD)",
         xlab = "NMF Component",
         ylab = "TMB (mutations per Mb)",
-        names = c("C1-Neuroendocrine", "C2-Classical", "C3-Acinar", "C4-Immune", "C5-Basal"),
+        names = c("C1-Neuroendocrine", 
+                  "C2-Classical", 
+                  "C3-Acinar", 
+                  "C4-Immune",
+                  "C5-Basal"),
         las = 1,
         outline = FALSE)
 
@@ -364,7 +400,7 @@ legend("topright",
 ```
 C2 and C5 yet again prove to to malignant subtypes, having a higher TMB. 
 
-#Visualzation of FGA analysis 
+# Visualzation of FGA analysis 
 ```{r}
 boxplot(FGA ~ nmf_group,
         data = nmf_clinical,
@@ -372,7 +408,11 @@ boxplot(FGA ~ nmf_group,
         main = "FGA by NMF Transcriptional Component (PAAD)",
         xlab = "NMF Component",
         ylab = "Fraction of Genome Altered (FGA)",
-        names = c("C1-Neuroendocrine", "C2-Classical", "C3-Acinar", "C4-Immune", "C5-Basal"),
+        names = c("C1-Neuroendocrine", 
+                  "C2-Classical", 
+                  "C3-Acinar", 
+                  "C4-Immune", 
+                  "C5-Basal"),
         las = 1,
         outline = FALSE)
 
@@ -401,7 +441,7 @@ C3 again is a mix with healthy cells, explaining the low FGA and C4 shows health
 
 
 
-#Driver mutation per NFM component 
+# Driver mutation per NFM component 
 We now want to connect the NMF components with our Driver genes
 ```{r}
 # For each driver gene, we test whether a mutation is enriched in any NMF component group 
@@ -420,7 +460,8 @@ for (gene in c("KRAS", "TP53", "CDKN2A", "SMAD4")) {
   fisher_nmf <- fisher.test(table(nmf_clinical$nmf_group, 
                                    nmf_clinical[[mut_col]]),
                               simulate.p.value = TRUE)
-  # simulate.p.value = TRUE more reliable than fishers test since we we have a small number of groups 
+  # simulate.p.value = TRUE more reliable than fishers test since we we have a small 
+  # number of groups 
   cat("Fisher p =", round(fisher_nmf$p.value, 4), "\n")
 }
 ```
@@ -477,7 +518,7 @@ Extraordinarily high concentration of both KRAS and TP53 co-mutations, explainin
 
 
 
-#Connecting NMF components to PAAD molecular subtypes from clinical data
+# Connecting NMF components to PAAD molecular subtypes from clinical data
 We now compare our findings with the categorization of published literature 
 Namely Moffit/Bailey et al.
 
@@ -486,24 +527,27 @@ Starting with understanding the column names and output
 # First check exact column names in clinical object
 colnames(clinical)[grepl("Moffitt|Bailey", colnames(clinical))]
 
-table(clinical$paper_mRNA.Moffitt.clusters..All.150.Samples..1basal..2classical, useNA = "always")
-table(clinical$paper_mRNA.Bailey.Clusters..All.150.Samples..1squamous.2immunogenic.3progenitor.4ADEX, useNA = "always")
+table(clinical$paper_mRNA.Moffitt.clusters..All.150.Samples..1basal..2classical, 
+      useNA = "always")
+table(clinical$paper_mRNA.Bailey.Clusters..All.150.Samples..1squamous.2immunogenic.3progenitor.4ADEX, 
+      useNA = "always")
 ```
 Moffit: 1 = Basal, 2 = Classical 
 Bailey: 1 = Squamous, 2 = immunogenic, 3 = progenitor, 4 = ADEX
 
 
-#Merging of Moffit and Bailey 
+# Merging of Moffit and Bailey 
 ```{r}
 # Extracting only the two relevant subtype columns plus short barcode
 moffitt_bailey <- clinical[, c("short_barcode",
   "paper_mRNA.Moffitt.clusters..All.150.Samples..1basal..2classical",
   "paper_mRNA.Bailey.Clusters..All.150.Samples..1squamous.2immunogenic.3progenitor.4ADEX")]
 
-#shorter names for simplicity 
+# shorter names for simplicity 
 colnames(moffitt_bailey) <- c("short_barcode", "moffitt", "bailey")
 
-# Converting of factors to meaningful, easy to understand labels, so the categorisation in words 
+# Converting of factors to meaningful, easy to understand labels, so the categorisation 
+# in words 
 moffitt_bailey$moffitt <- factor(moffitt_bailey$moffitt,
                                   levels = c(1, 2),
                                   labels = c("Basal", "Classical"))
@@ -515,7 +559,9 @@ moffitt_bailey$bailey <- factor(moffitt_bailey$bailey,
 
 # Mergeing that into nmf_clinical
 nmf_clinical <- merge(nmf_clinical, moffitt_bailey, 
-                      by = "short_barcode", all.x = TRUE)#keeps all NMF patients even if they have no subtype annotation
+                      by = "short_barcode", all.x = TRUE) # keeps all NMF patients even 
+                                                          # if they have no subtype 
+                                                          # annotation
 
 # Checking how many patients have subtype data
 table(nmf_clinical$moffitt, useNA = "always")
@@ -617,18 +663,21 @@ Component 5 basal/Squamous like, aligning with NMF grouping
 
 
 
-#comparing NMF and Moffit and Bailey 
+# comparing NMF and Moffit and Bailey 
 
 Both heatmap and mosiaic plot gave lacking results, so we will include yet agother package. This one will allow a sankey diagram using the alluvia style layout, tracing how each patient fits into all three categories 
-```{r}
+```{r, eval=FALSE}
 install.packages("ggalluvial")
 install.packages("ggplot2")
+```
+
+```{r}
 library(ggalluvial)
 library(ggplot2)
 ```
 
 
-#Sankey Diagram 
+# Sankey Diagram 
 Band width = proportional to the number of patients 
 pathing: shows conservation. 
 ```{r}
@@ -690,7 +739,7 @@ Moffits two subtype system seems less informative than Baileys, looking at how t
 
 
 
-#Component 1 Sensitivity Analysis 
+# Component 1 Sensitivity Analysis 
 Component 1 (PanNET) is highly unusual for PAAD - no KRAS mutations, overall low TMB and a highly favorable survival curve 
 We will therefore exclude Component 1 from the TMB/FGA and Kaplan Meier plot analysis, looking at whether or not the results will change
 
@@ -715,7 +764,8 @@ nmf_clinical_filtered <- subset(nmf_clinical, nmf_group != 1)
 kruskal.test(FGA ~ nmf_group, data = nmf_clinical_filtered)
 
 # Comparing TMB between NMF groups (done in 2.0)
-# kruskal Wallis test chosen since there are more than two groups and it is a non-normal distribution
+# kruskal Wallis test chosen since there are more than two groups and it is a non-normal
+# distribution
 kruskal.test(TMB ~ nmf_group, data = nmf_clinical_filtered)
 
 # Comparing survival between NMF groups via a kaplan meier plot
@@ -750,7 +800,8 @@ legend(x=1700,y=1.1, #positions legend at the top right
        seg.len = 1.0,     # Shortens the colored lines horizontally
        cex = 0.8)         # shrinks text size
 
-p_nmf <- 1 - pchisq(log_rank_nmf$chisq, df =3)# new df since we now only compare 4 groups (4-1=3)
+p_nmf <- 1 - pchisq(log_rank_nmf$chisq, df =3) # new df since we now only compare 4 
+                                               # groups (4-1=3)
 legend("bottomleft",
        legend = paste0("Log-rank p = ", round(p_nmf, 4)),
        bty = "n")
@@ -766,9 +817,9 @@ This tells us that the remaining true pancreatic cancer groups do not actually h
 
 
 
-#Results
+# Results
 
-#1. Unsupervised Deconvolution of PAAD Expression Profiles Identifies Five Cellular Programs
+# 1. Unsupervised Deconvolution of PAAD Expression Profiles Identifies Five Cellular Programs
 To untangle the complex cellular heterogeneity of pancreatic adenocarcinoma (PAAD) tissue, we applied Non-negative Matrix Factorization (NMF) to the top 2000 most variable genes across 185 tumor samples. Cophenetic correlation, dispersion, and residual sum of squares (RSS) metrics across ranks 2–6 identified an optimal rank of k = 5 components. Analysis of the top 20 defining genes for each component revealed distinct cell states and tissue tracking signatures:
 
 Component 1 (C1: Neuroendocrine): representing pancreatic neuroendocrine tumor (PanNET) profiles.
@@ -783,13 +834,13 @@ Component 5 (C5: Basal-like / Stroma): represening an aggressive, poorly-differe
 
 
 
-#2. Transcriptional Components Mirror Distinct Global and Local Genomic Profiles
+# 2. Transcriptional Components Mirror Distinct Global and Local Genomic Profiles
 We next integrated the DNA-level mutation layer to evaluate if these transcriptomic groups track with distinct profiles of genomic instability. Global multi-group testing revealed highly significant differences across all five components for both TMB (Tumor Mutational Burden) and FGA (Fraction of Genome Altered).
 The core malignant subtypes, C2 (Classical) and C5 (Basal-like), displayed the highest mutation distributions, reflecting rapid proliferation. However, structural copy number changes clearly isolated the C5 (Basal) program, which demonstrated severe chromosomal alterations (high FGA). On the other hand, tissue contamination controls (C3-Acinar) and normal microenvironments (C4-Immune) exhibited low, near-zero baseline distributions for structural chromosomal damage.
 
 
 
-#3. Divergent Enrichment of Core Pancreatic Cancer Driver Mutations
+# 3. Divergent Enrichment of Core Pancreatic Cancer Driver Mutations
 To determine the genetic triggers underlying these components, we examined mutations within the classic four pancreatic driver genes. Fisher’s exact tests revealed a strong enrichment of key somatic drivers matching our group definitions
 
 C1 (Neuroendocrine) 
@@ -804,7 +855,7 @@ demonstrated an overwhelming enrichment of concurrent KRAS and TP53 co-mutations
 SMAD4 alterations were distributed uniformly and non-significantly across the ductal cohorts, supporting its role as a late-stage progression event rather than a driver of specific transcriptomic subtyping.
 
 
-#4. Direct Cross-Validation 
+# 4. Direct Cross-Validation 
 To validate the clinical utility of our 5-component framework in a real-world setting, we cross-referenced our sample assignments against the literature of Moffit (2-subtype) and Bailey (4-subtype) historical classifications. 
 Fisher's Exact Tests confirmed an extraordinary consensus across both systems. Multi-layer alluvial pathing (Sankey diagram) traced individual patient trajectories across classification systems, revealing flawless structural consensus. 
 
@@ -815,8 +866,17 @@ Our C5 (Basal-like) funnels aggressively into Moffit’s Basal and Bailey’s Sq
 Crucially, our NMF decomposition pipeline demonstrated an expanded, more in depth resolution compared to the simpler 2-group Moffit classifications. While Moffit forces non-tumor elements into binary categories, our framework cleanly untangled these samples into their true cellular origins, later confirmed by their targeted pathing directly into Bailey's specialized Immunogenic (for C4) and ADEX/Exocrine (for C3) subtypes.
 
 
-#5. Sensitivity Analysis Uncovers Outlier-Driven Clinical Outcomes
+# 5. Sensitivity Analysis Uncovers Outlier-Driven Clinical Outcomes
 In our initial global survival modeling, our 5-component structure yielded a highly significant clinical survival benefit separating the cohorts, characterized by a long-term plateau for C1 and a rapid survival collapse for C5. To evaluate the robustness of these findings, we performed a clinical sensitivity stress test by completely dropping the C1 population. Following this removal, the distinctions between the remaining four components remained profoundly significant, confirming that distinct genomic profiles are a distinct feature of these groups.
 
 However, the statistical significance of the clinical survival differences completely collapsed. This indicates that the macro-level clinical survival significance identified in the full cohort was entirely driven by the favorable prognosis of the neuroendocrine outgroup (C1). 
+
+
+### Saving the workspace
+
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../NMF_Analysis_workspace.RData")
+```
 

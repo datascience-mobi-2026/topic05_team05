@@ -1,14 +1,20 @@
 ---
 title: "3.3 Characterising the Clusters"
 author: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
-output: html_document
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
 ---
 
 ```{r setup, include=FALSE}
 library(SummarizedExperiment)
-library(ggplot2) # enables automatic legends and flexible visualization of multiple sample annotations
+library(ggplot2)
 library(ggrepel) # for non-overlapping gene labels (in the volcano plots)
 library(pheatmap)
+
+# Load the workspace generated during the 3.2 analysis step
+load("../../Visualizing_Clusters_workspace.RData")
 
 knitr::opts_chunk$set(
   echo = TRUE,
@@ -26,24 +32,27 @@ Expression values were log2-transformed in the "3.1 Clustering Methods" markdown
 Positive effect sizes indicate higher relative expression within a cluster, whereas negative values indicate lower expression. Genes with large absolute effect sizes may therefore serve as cluster-specific marker genes and help define the molecular identity of each cluster.
 
 ```{r differential_expression}
-# 1. Function to compare differential expression in a given cluster against remaining samples
+# 1. Compare differential expression in a given cluster against remaining samples
 # expr_matrix: log2_tpm_2000_scaled (gene x patient expression matrix)
 # cluster_labels: k-means cluster assignment per patient
 # target_cluster: the cluster we are testing ("1", "2" or "3")
 
 run_DE <- function(expr_matrix, cluster_labels, target_cluster) {
   in_cluster  <- cluster_labels == target_cluster   # patients in the tested cluster
-  out_cluster <- cluster_labels != target_cluster    # all other patients (that are not in this cluster)
+  out_cluster <- cluster_labels != target_cluster    # all other patient
   p_values <- apply(expr_matrix, 1, function(gene_expression) {
     wilcox.test(gene_expression[in_cluster], 
                 gene_expression[out_cluster])$p.value 
-  }) # Runs a Wilcoxon test for every gene (row) comparing the two groups; apply() loops over all 2000 genes and returns one p-value per gene
+  }) # Runs a Wilcoxon test for every gene (row) comparing the two groups;
+     # apply() loops over all 2000 genes and returns one p-value per gene
   
   effect_size <- apply(expr_matrix, 1, function(gene_expression) {
     mean(gene_expression[in_cluster]) - mean(gene_expression[out_cluster])
   }) # Effect size: difference in mean expression between the two groups
   
-  p_adj <- p.adjust(p_values, method = "BH") # False discovery rate (FDR) correction (Benjamini-Hochberg): Since we test 2000 genes at once, some genes will appear significant just by chance. p.adjust() controls the proportion of false positives
+  p_adj <- p.adjust(p_values, method = "BH") # False discovery rate (FDR) correction
+  # (Benjamini-Hochberg): Since we test 2000 genes at once, some genes will appear
+  # significant just by chance. p.adjust() controls the proportion of false positives
   
   data.frame(
   gene    = rownames(expr_matrix),
@@ -68,17 +77,30 @@ sum(DE_cluster3$p_adj < 0.05)
 To identify robust cluster marker genes, we additionally applied an effect size filter (|effect size| > 1) to ensure that selected genes show biologically meaningful expression differences.To identify robust cluster marker genes (significant + biologically meaningful effect size), we additionally applied an effect size filter (|effect size| > 1). Since the data were z-score scaled, an effect size of ±1 corresponds approximately to a one standard deviation difference in mean expression, making it a reasonable cutoff for selecting genes with biologically meaningful expression differences.
 
 ```{r marker_genes}
-# 1. Filter for significant genes with a biologically meaningful effect size (p_adj < 0.05 & |effect_size| > 1)
-top_markers_cluster1 <- DE_cluster1[DE_cluster1$p_adj < 0.05 & abs(DE_cluster1$effect_size) > 1, ]
-top_markers_cluster1 <- top_markers_cluster1[order(abs(top_markers_cluster1$effect_size), decreasing = TRUE), ]
+# 1. Filter for significant genes with a biologically meaningful effect size
+# (p_adj < 0.05 & |effect_size| > 1)
+top_markers_cluster1 <- DE_cluster1[
+  DE_cluster1$p_adj < 0.05 & abs(DE_cluster1$effect_size) > 1, 
+  ]
+top_markers_cluster1 <- top_markers_cluster1[
+  order(abs(top_markers_cluster1$effect_size), decreasing = TRUE), 
+  ]
 nrow(top_markers_cluster1)
 
-top_markers_cluster2 <- DE_cluster2[DE_cluster2$p_adj < 0.05 & abs(DE_cluster2$effect_size) > 1, ]
-top_markers_cluster2 <- top_markers_cluster2[order(abs(top_markers_cluster2$effect_size), decreasing = TRUE), ]
+top_markers_cluster2 <- DE_cluster2[
+  DE_cluster2$p_adj < 0.05 & abs(DE_cluster2$effect_size) > 1, 
+  ]
+top_markers_cluster2 <- top_markers_cluster2[
+  order(abs(top_markers_cluster2$effect_size), decreasing = TRUE), 
+  ]
 nrow(top_markers_cluster2)
 
-top_markers_cluster3 <- DE_cluster3[DE_cluster3$p_adj < 0.05 & abs(DE_cluster3$effect_size) > 1, ]
-top_markers_cluster3 <- top_markers_cluster3[order(abs(top_markers_cluster3$effect_size), decreasing = TRUE), ]
+top_markers_cluster3 <- DE_cluster3[
+  DE_cluster3$p_adj < 0.05 & abs(DE_cluster3$effect_size) > 1, 
+  ]
+top_markers_cluster3 <- top_markers_cluster3[
+  order(abs(top_markers_cluster3$effect_size), decreasing = TRUE), 
+  ]
 nrow(top_markers_cluster3)
 
 # 2. Split into up- and downregulated genes per cluster
@@ -107,20 +129,24 @@ nrow(down_cluster3)
 Since the expression matrix uses gene IDs (e.g. ENSG00000160791.13) rather than common gene names, we map each gene ID to its corresponding gene name using the gene annotation stored in the original SummarizedExperiment object (data_se). This allows us to identify our cluster-specific marker genes and interpret the biological identity of each cluster.
 
 ```{r marker_names}
-# 1. Extract gene annotation as a data frame from the SummarizedExperiment (data_se) object
+# 1. Extract gene annotation as a data frame from the data_se object
 gene_annotation <- as.data.frame(rowData(data_se))
 
 # 2. Turn gene IDs into readable gene names
-# match() finds for each input ID the corresponding row in the annotation and returns the matching gene name
+# match() finds for each input ID the corresponding row in the annotation and returns
+# the matching gene name
 id_to_genename <- function(gene_ids, annotation) {
   matched_rows <- match(gene_ids, annotation$gene_id)
   annotation$gene_name[matched_rows]
 }
 
 # 3. Apply the mapping to all relevant data frames
-top_markers_cluster1$gene_name <- id_to_genename(top_markers_cluster1$gene, gene_annotation)
-top_markers_cluster2$gene_name <- id_to_genename(top_markers_cluster2$gene, gene_annotation)
-top_markers_cluster3$gene_name <- id_to_genename(top_markers_cluster3$gene, gene_annotation)
+top_markers_cluster1$gene_name <- id_to_genename(top_markers_cluster1$gene,
+                                                 gene_annotation)
+top_markers_cluster2$gene_name <- id_to_genename(top_markers_cluster2$gene,
+                                                 gene_annotation)
+top_markers_cluster3$gene_name <- id_to_genename(top_markers_cluster3$gene, 
+                                                 gene_annotation)
 
 up_cluster1$gene_name   <- id_to_genename(up_cluster1$gene, gene_annotation)
 down_cluster1$gene_name <- id_to_genename(down_cluster1$gene, gene_annotation)
@@ -154,28 +180,43 @@ To visualize the differential expression results across the full set of 2000 HVG
 
 ```{r volcano_plot}
 # 1. Function to create a volcano plot for one cluster
-plot_volcano <- function(DE_result, cluster_name, effect_threshold = 1, p_threshold = 0.05, n_labels = 10) {
+plot_volcano <- function(DE_result, 
+                         cluster_name, 
+                         effect_threshold = 1, 
+                         p_threshold = 0.05, 
+                         n_labels = 10) {
   
-  # Classify each gene as up, down, or not significant based on the same thresholds used to define marker genes
+  # Classify each gene as up, down, or not significant based on the same thresholds used
+  # to define marker genes
   DE_result$direction <- "Not significant"
-  DE_result$direction[DE_result$p_adj < p_threshold & DE_result$effect_size > effect_threshold]  <- "Upregulated"
-  DE_result$direction[DE_result$p_adj < p_threshold & DE_result$effect_size < -effect_threshold] <- "Downregulated"
+  DE_result$direction[DE_result$p_adj < p_threshold &
+                        DE_result$effect_size > effect_threshold]  <- "Upregulated"
+  DE_result$direction[DE_result$p_adj < p_threshold & 
+                        DE_result$effect_size < -effect_threshold] <- "Downregulated"
   
   # Select top genes (by absolute effect size) to label in the plot
-  top_genes <- DE_result[DE_result$direction != "Not significant", ] # excludes genes labeled as "Not significant"
+  top_genes <- DE_result[DE_result$direction != "Not significant", ] # excludes genes
+                                                                     # labeled as
+                                                                     # "Not significant"
   top_genes <- top_genes[order(abs(top_genes$effect_size), decreasing = TRUE), ]
-  top_genes <- top_genes[1:min(n_labels, nrow(top_genes)), ] # selects the top genes to be labeled in the plot
+  top_genes <- top_genes[1:min(n_labels, nrow(top_genes)), ] # selects the top genes to
+                                                             # be labeled in the plot
   
   ggplot(DE_result, aes(x = effect_size, y = -log10(p_adj), color = direction)) +
     geom_point(alpha = 0.6, size = 1.5) +
     scale_color_manual(values = c("Upregulated" = "#D85A30",
                                   "Downregulated" = "#0C447C",
                                   "Not significant" = "#BFBFBF")) +
-    geom_vline(xintercept = c(-effect_threshold, effect_threshold), linetype = "dashed", color = "#7F7F7F") +
-    geom_hline(yintercept = -log10(p_threshold), linetype = "dashed", color = "#7F7F7F") + # threshold values are       added as vertical and horizontal lines
+    geom_vline(xintercept = c(-effect_threshold, effect_threshold), 
+               linetype = "dashed", 
+               color = "#7F7F7F") +
+    geom_hline(yintercept = -log10(p_threshold), 
+               linetype = "dashed", 
+               color = "#7F7F7F") + # threshold values are added as vertical and
+                                    # horizontal lines
     
     geom_text_repel(data = top_genes, aes(label = gene_name), 
-                    size = 3, max.overlaps = Inf, show.legend = FALSE) + # prevents overlap of the gene labels
+                    size = 3, max.overlaps = Inf, show.legend = FALSE) + 
     theme_minimal() +
     labs(
       title = paste0("Volcano plot - ", cluster_name, " vs. rest"),
@@ -217,10 +258,13 @@ library(org.Hs.eg.db)
 # 2. Retrieve MSigDB Hallmark gene sets for human
 hallmark_sets <- msigdbr(species = "Homo sapiens", collection = "H")
 
-# enricher() needs a simple reference table with two columns: gene set name /term) and the gene symbols belonging to it (gene)
+# enricher() needs a simple reference table with two columns: gene set name /term) and
+# the gene symbols belonging to it (gene)
 hallmark_term2gene <- hallmark_sets[, c("gs_name", "gene_symbol")]
 
-# 3. Function to test whether a cluster's marker genes are significantly over-represented/under-represented in any Hallmark gene set, compared to what would be expected by chance
+# 3. Function to test whether a cluster's marker genes are significantly
+# over-represented/under-represented in any Hallmark gene set, compared to what would be
+# expected by chance
 run_ORA_up <- function(gene_list, term2gene) {
   enricher(
     gene          = gene_list,    # cluster's upregulated marker genes
@@ -249,8 +293,10 @@ ora_cluster2_down <- run_ORA_down(down_cluster2$gene_name, hallmark_term2gene)
 ora_cluster3_down <- run_ORA_down(down_cluster3$gene_name, hallmark_term2gene)
 
 # 5. Inspect results
-# GeneRatio: how many marker genes fall into this gene set, out of all tested marker genes
-# FoldEnrichment: how strongly a gene set is over-represented/under-represented in the marker list compared to what would be expected by chance
+# GeneRatio: how many marker genes fall into this gene set, out of all tested marker
+# genes
+# FoldEnrichment: how strongly a gene set is over-represented/under-represented in the
+# marker list compared to what would be expected by chance
 # geneID: which marker genes specifically belong to this gene set
 head(as.data.frame(ora_cluster1_up))
 head(as.data.frame(ora_cluster2_up))
@@ -314,9 +360,10 @@ table(sample_metadata$primary_diagnosis[!(meta_ids %in% cluster2_ids)])
 diagnosis_table <- table(
   Diagnosis = sample_metadata$primary_diagnosis,
   Group     = ifelse(meta_ids %in% cluster2_ids, "Cluster 2", "Rest of cohort")
-) # Creates a contingency table comparing diagnoses between Cluster 2 and the rest of the cohort
+) # Creates contingency table comparing diagnoses between Cluster 2 and rest of cohort
 
-diagnosis_percentage <- round(100 * prop.table(diagnosis_table, margin = 2), 1) # calculate diagnosis percentages within each group
+diagnosis_percentage <- round(100 * prop.table(diagnosis_table, margin = 2), 1)
+# calculate diagnosis percentages within each group
 
 diagnosis_summary <- data.frame(
   Diagnosis        = rownames(diagnosis_table),
@@ -326,8 +373,11 @@ diagnosis_summary <- data.frame(
   RestOfCohort_pct = diagnosis_percentage[, "Rest of cohort"]
 )
 
-diagnosis_summary <- diagnosis_summary[order(diagnosis_summary$Cluster2_pct, decreasing = TRUE), ] # sorts diagnoses by their frequency in Cluster 2
-rownames(diagnosis_summary) <- NULL # removes row names to avoid duplicate information with the diagnosis column
+diagnosis_summary <- diagnosis_summary[
+  order(diagnosis_summary$Cluster2_pct, decreasing = TRUE), 
+  ] # sorts diagnoses by their frequency in Cluster 2
+rownames(diagnosis_summary) <- NULL # removes row names to avoid duplicate information
+                                    # with the diagnosis column
 
 diagnosis_summary
 ```
@@ -342,12 +392,17 @@ diagnosis_df <- data.frame(
 )
 
 diagnosis_df$diagnosis_group <- ifelse(
-  diagnosis_df$diagnosis == "Infiltrating duct carcinoma, NOS", "Ductal adenocarcinoma (PDAC)",
-  ifelse(diagnosis_df$diagnosis == "Neuroendocrine carcinoma, NOS", "Neuroendocrine carcinoma",
-         "Other") 
-) # only PDAC and neuroendocrine carcinoma diagnoses are labeled separately, all other histological diagnoses are summarized as "Other"
+  diagnosis_df$diagnosis == "Infiltrating duct carcinoma, NOS", 
+                            "Ductal adenocarcinoma (PDAC)",
+  ifelse(diagnosis_df$diagnosis == "Neuroendocrine carcinoma, NOS",
+                                   "Neuroendocrine carcinoma",
+                                   "Other") 
+) # only PDAC and neuroendocrine carcinoma diagnoses are labeled separately, all other
+  # histological diagnoses are summarized as "Other"
 
-diagnosis_df <- diagnosis_df[!is.na(diagnosis_df$diagnosis), ] # remove patients with missing histological diagnosis information
+diagnosis_df <- diagnosis_df[!is.na(diagnosis_df$diagnosis), ] # remove patients with
+                                                               # missing histological 
+                                                               # diagnosis information
 
 ggplot(diagnosis_df, aes(x = cluster, fill = diagnosis_group)) +
   geom_bar(position = "fill") +
@@ -382,7 +437,8 @@ out cluster     c            d
 
 ```{r mutation_frequency_enrichment}
 # 1. Identify the 30 most frequently mutated genes in the cohort
-gene_mutation_counts <- table(maf_data$Hugo_Symbol) # maf_data has one row per mutation, so counting Hugo_Symbol gives the number of mutations found per gene
+gene_mutation_counts <- table(maf_data$Hugo_Symbol) # maf_data has one row per mutation,
+# so counting Hugo_Symbol gives the number of mutations found per gene
 top30_genes <- names(sort(gene_mutation_counts, decreasing = TRUE))[1:30]
 
 # 2. Build a binary mutation matrix (patients x top 30 genes)
@@ -397,7 +453,9 @@ top30_mutation_matrix <- sapply(top30_genes, function(gene) {
 rownames(top30_mutation_matrix) <- colnames(log2_tpm_2000_scaled)
 
 # 3. Fisher's Exact Test for one gene in one cluster vs. rest
-test_mutation_enrichment <- function(gene_mutation_status, cluster_labels, target_cluster) {
+test_mutation_enrichment <- function(gene_mutation_status,
+                                     cluster_labels,
+                                     target_cluster) {
   
   in_cluster  <- cluster_labels == target_cluster
   out_cluster <- cluster_labels != target_cluster
@@ -407,7 +465,7 @@ test_mutation_enrichment <- function(gene_mutation_status, cluster_labels, targe
     sum(gene_mutation_status[in_cluster] == 0),   
     sum(gene_mutation_status[out_cluster] == 1),  
     sum(gene_mutation_status[out_cluster] == 0) 
-  ), nrow = 2, byrow = TRUE) # The contingency table is filled row-wise (see example above)
+  ), nrow = 2, byrow = TRUE) # The contingency table is filled row-wise (see above)
   
   test <- fisher.test(contingency_table)
   
@@ -420,12 +478,14 @@ cluster_labels <- kmeans_2000$k3$cluster
 run_enrichment_for_cluster <- function(target_cluster) {
   
   results <- t(sapply(top30_genes, function(gene) {
-    test_mutation_enrichment(top30_mutation_matrix[, gene], cluster_labels, target_cluster)
+    test_mutation_enrichment(top30_mutation_matrix[, gene], 
+                             cluster_labels, 
+                             target_cluster)
   }))
   
   results <- as.data.frame(results)
   results$gene  <- top30_genes
-  results$p_adj <- p.adjust(results$p_value, method = "BH") # FDR correction (Benjamini-Hochberg)
+  results$p_adj <- p.adjust(results$p_value, method = "BH") # FDR correction
   
   results[, c("gene", "p_value", "p_adj", "odds_ratio")]
 }
@@ -446,7 +506,9 @@ To compare this enrichment pattern across all 30 genes and clusters at once, we 
 
 ```{r odds_ratio_heatmap}
 # 1. Combine odd ratios from all three clusters into one data frame
-# log2() makes odds ratios symmetric around 0 (increased and decreased mutation frequency are equally easy to compare visually). By adding 0.01 as a small constant, we prevent that information for genes with an odds ratio of 0 is lost (log2(0) is not defined)
+# log2() makes odds ratios symmetric around 0 (increased and decreased mutation frequency
+# are equally easy to compare visually). By adding 0.01 as a small constant, we prevent
+# that information for genes with an odds ratio of 0 is lost (log2(0) is not defined)
 odds_ratio_matrix <- data.frame(
   Cluster1 = log2(mutation_enrichment_cluster1$odds_ratio + 0.01),
   Cluster2 = log2(mutation_enrichment_cluster2$odds_ratio + 0.01),
@@ -454,8 +516,11 @@ odds_ratio_matrix <- data.frame(
 )
 rownames(odds_ratio_matrix) <- mutation_enrichment_cluster1$gene
 
-# 2. Order genes by their odds ratio in Cluster 3 with the highest first (enrichment pattern is easier to read at first glance)
-odds_ratio_matrix <- odds_ratio_matrix[order(odds_ratio_matrix$Cluster3, decreasing = TRUE), ]
+# 2. Order genes by their odds ratio in Cluster 3 with the highest first (enrichment
+# pattern is easier to read at first glance)
+odds_ratio_matrix <- odds_ratio_matrix[
+  order(odds_ratio_matrix$Cluster3, decreasing = TRUE), 
+  ]
 
 # 3. Mark significant gene/cluster combinations with "!"
 p_adj_matrix <- data.frame(
@@ -466,7 +531,8 @@ p_adj_matrix <- data.frame(
 rownames(p_adj_matrix) <- mutation_enrichment_cluster1$gene
 p_adj_matrix <- p_adj_matrix[rownames(odds_ratio_matrix), ]
 
-significance_labels <- ifelse(p_adj_matrix < 0.05, "!", "") # significant genes are labeled with !
+significance_labels <- ifelse(p_adj_matrix < 0.05, "!", "") # significant genes are
+                                                            # labeled with !
 
 # 4. Plot heatmap
 pheatmap(odds_ratio_matrix,
@@ -474,7 +540,8 @@ pheatmap(odds_ratio_matrix,
          cluster_rows    = FALSE,
          cluster_cols    = FALSE,
          color           = colorRampPalette(c("#0C447C", "#FFFFFF", "#D85A30"))(100),
-         main            = "Mutation enrichment (log2 odds ratio) per cluster\n* = p_adj < 0.05")
+         main            = "Mutation enrichment (log2 odds ratio) 
+                            per cluster\n! = p_adj < 0.05")
 ```
 
 Beyond the four significant driver genes, the heatmap reveals a wider pattern across nearly all 30 tested genes. Cluster 2 is almost entirely blue while Cluster 3 is almost entirely orange, even for genes that do not reach statistical significance. Cluster 1 shows an more mixed pattern but tends towards blue for several genes as well, suggesting a mutation frequency below the cohort average, though less pronounced than in Cluster 2. This suggests a difference in overall tumor mutational burden between the clusters, with Cluster 2 displaying a much lower mutation rate consistent with neuroendocrine tumor biology, Cluster 1 showing a moderately reduced mutation rate and Cluster 3 showing a higher overall mutational burden consistent with the classical PAAD subtype.
@@ -485,14 +552,16 @@ These differences raise the question of whether copy number alteration (CNA) bur
 Having observed differences in driver gene mutation frequency between clusters, we now investigate whether the clusters also differ in their overall copy number alteration (CNA) burden. CNA burden quantifies the extent of large-scale genomic instability in a tumor, independent of specific point mutations. It is often used as an indicator of tumor aggressiveness. For each patient we calculate the number of genes affected by a copy number gain or loss using the GISTIC thresholded data and compare this burden between clusters using again the Wilcoxon rank sum test.
 
 ```{r cna_burden}
-# 1. Identify which columns are actual patient columns (the first 3 columns of gistic_thresholedbygene are gene metadata, not patient data)
+# 1. Identify which columns are actual patient columns (the first 3 columns of
+# gistic_thresholedbygene are gene metadata, not patient data)
 patient_columns <- colnames(gistic_thresholedbygene)[-(1:3)]
 
-# 2. Calculate CNA burden per patient (count how many genes have a value that isn't 0 because than we have an amplification or deletion)
+# 2. Calculate CNA burden per patient (count how many genes have a value that isn't 0
+# because than we have an amplification or deletion)
 cna_burden <- colSums(gistic_thresholedbygene[, patient_columns] != 0, na.rm = TRUE)
 
 # 3. Match patient IDs between GISTIC data and expression matrix
-# Since GISTIC barcodes use "." instead of "-" as separator we convert them first with gsub()
+# Since GISTIC barcodes use "." instead of "-" as separator we convert them with gsub()
 gistic_ids <- substr(gsub("\\.", "-", names(cna_burden)), 1, 12)
 exp_ids    <- substr(colnames(log2_tpm_2000_scaled), 1, 12)
 
@@ -501,10 +570,11 @@ cna_df <- data.frame(
   patient_id = exp_ids,
   cluster    = factor(kmeans_2000$k3$cluster)
 )
-# match() looks up, for each patient in our expression matrix order the corresponding CNA burden value from the GISTIC data
+# match() looks up, for each patient in our expression matrix order the corresponding
+# CNA burden value from the GISTIC data
 cna_df$cna_burden <- cna_burden[match(cna_df$patient_id, gistic_ids)]
 
-cna_df <- cna_df[!is.na(cna_df$cna_burden), ] # removes patients without GISTIC data available
+cna_df <- cna_df[!is.na(cna_df$cna_burden), ] # removes patients without GISTIC data
 
 # 5. Compare CNA burden between clusters using Wilcoxon rank sum tests
 test_cna_burden <- function(cna_df, target_cluster) {
@@ -533,7 +603,7 @@ cna_results
 # 6. Visualize CNA burden per cluster
 ggplot(cna_df, aes(x = cluster, y = cna_burden, fill = cluster)) +
   geom_boxplot(outlier.shape = NA, alpha = 0.7) +
-  geom_jitter(width = 0.15, alpha = 0.5, size = 1.5) + # points (patients) are not stacked for better visulaization
+  geom_jitter(width = 0.15, alpha = 0.5, size = 1.5) +
   scale_fill_manual(values = c("1" = "#0C447C", "2" = "#D85A30", "3" = "#378ADD")) +
   theme_minimal() +
   labs(
@@ -544,7 +614,7 @@ ggplot(cna_df, aes(x = cluster, y = cna_burden, fill = cluster)) +
   )
 ```
 
-CNA burden differs significantly between clusters, partially mirroring the pattern observed for point mutations. Cluster 1 shows a significantly lower CNA burden than the rest of the cohort (median 1604 vs. 7913 altered genes, p = 2.04e-09), while cluster 3 shows a significantly higher burden (median 7737 vs. 1945, p = 1.01e-07), consistent with its higher mutation rate and classical PAAD driver mutation profile. Cluster 2 shows a higher median CNA burden than the rest of the cohort (11937 vs. 6047). However, this difference is not statistically significant (p = 0.227), most likely because the cluster only contains 11 patients.
+CNA burden differs significantly between clusters, partially mirroring the pattern observed for point mutations. Cluster 1 shows a significantly lower CNA burden than the rest of the cohort (median 1604 vs. 7913 altered genes, p = 2.04×10⁻⁹), while cluster 3 shows a significantly higher burden (median 7737 vs. 1945, p = 1.01×10⁻⁷), consistent with its higher mutation rate and classical PAAD driver mutation profile. Cluster 2 shows a higher median CNA burden than the rest of the cohort (11937 vs. 6047). However, this difference is not statistically significant (p = 0.227), most likely because the cluster only contains 11 patients.
 Cluster 2 has very few point mutations in classical PAAD driver genes but tends to have more CNAs which fits with what is known about neuroendocrine tumors. They are a mixed group, where some tumors have many copy number changes while others have very few changes and also few mutations overall (Chen et al., 2024). The high CNA burden seen in cluster 2 may simply reflect that it contains tumors from the more genomically unstable end of this spectrum.
 The boxplot also shows that Cluster 1 has a bimodal pattern: many patients have almost no copy number alterations, while a smaller group has quite high values, suggesting that Cluster 1 itself may not be fully homogeneous.
 
@@ -574,7 +644,8 @@ test_categorical <- function(df, variable, target_cluster) {
   contingency_table <- table(in_cluster, df[[variable]])
   
   test <- fisher.test(contingency_table, simulate.p.value = TRUE)
-  # simulate.p.value = TRUE uses simulated p-values because exact Fisher's test becomes computationally expensive       for contingency tables with multiple categories
+  # simulate.p.value = TRUE uses simulated p-values because exact Fisher's test becomes
+  # computationally expensive       for contingency tables with multiple categories
   
   data.frame(cluster = target_cluster, variable = variable, p_value = test$p.value)
 }
@@ -609,7 +680,7 @@ clinical_results <- rbind(
   test_categorical(clinical_df, "sex", 3)
 )
 
-clinical_results$p_adj <- p.adjust(clinical_results$p_value, method = "BH") # FDR correction
+clinical_results$p_adj <- p.adjust(clinical_results$p_value, method = "BH")
 clinical_results
 
 age_results <- rbind(

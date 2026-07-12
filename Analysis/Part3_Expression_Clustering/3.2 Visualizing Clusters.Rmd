@@ -1,13 +1,20 @@
 ---
 title: "3.2 Visualizing Clusters"
-authors: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
-output: html_document
+author: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
 ---
 
 ```{r setup, include=FALSE}
-library(ggplot2) # enables automatic legends and flexible visualization of multiple sample annotations
+library(ggplot2) # enables automatic legends and flexible visualization of multiple
+                 # sample annotations
 library(umap)
 library(pheatmap)
+
+# Load the workspace generated during the 3.1 analysis step
+load("../../Clustering_Methods_workspace.RData")
 
 knitr::opts_chunk$set(
   echo = TRUE,
@@ -22,21 +29,31 @@ PCA is a linear dimension reduction method that projects the high-dimensional ex
 
 ```{r principal_component_analysis}
 # 1. Compute the gene-gene covariance matrix (dim = 2000 x 2000)
-cov_matrix <- cov(t(log2_tpm_2000_scaled)) # computes covariance between genes (in columns because of transposition)
+cov_matrix <- cov(t(log2_tpm_2000_scaled)) # computes covariance between genes (in
+                                           # columns because of transposition)
 
 # 2. Determine the eigenvalues and eigenvectors of the covariance matrix
-eigenvalues <- eigen(cov_matrix)$values # quantifies how much variance each PC explains (vector, length = 2000)
-eigenvectors <- eigen(cov_matrix)$vectors # defines the directions of the PCs in gene space (matrix, dim = 2000 x 2000, each column is an eigenvector)
+eigenvalues <- eigen(cov_matrix)$values # quantifies how much variance each PC explains
+                                        # (vector, length = 2000)
+eigenvectors <- eigen(cov_matrix)$vectors # defines the directions of the PCs in gene
+                                          # space (matrix, dim = 2000 x 2000, each
+                                          # column is an eigenvector)
 
 # 3. Calculate explained variance
-explained_variance <- eigenvalues / sum(eigenvalues) # how much of the total variance is explained by each PC (in decreasing order)
+explained_variance <- eigenvalues / sum(eigenvalues) # how much of the total variance is
+                                                     # explained by each PC (in
+                                                     # decreasing order)
 explained_variance[1:10] # variance explained by the first 10 PCs
 
-which(cumsum(explained_variance) >= 0.8)[1] # number of PCs such that cumulative variance is above a treshold of 80% (how many PCs are needed to explain 80% of total variance)
+which(cumsum(explained_variance) >= 0.8)[1] # number of PCs such that cumulative
+                                            # variance is above a treshold of 80%
+                                            # (how many PCs are needed to explain 80% of
+                                            # total variance)
 
-cumsum(explained_variance)[2] # how much of the total variance is explained by PC1 and PC2
+cumsum(explained_variance)[2] # how much of total variance is explained by PC1 and PC2
 
-# 4. Project patients onto the PCs (the eigenvector matrix transforms the initial variables into the PCs, rows = patients, columns = PCs)
+# 4. Project patients onto the PCs (the eigenvector matrix transforms the initial
+# variables into the PCs, rows = patients, columns = PCs)
 principal_components <- t(log2_tpm_2000_scaled) %*% eigenvectors # matrix multiplication
 PC1 <- principal_components[,1]
 PC2 <- principal_components[,2]
@@ -48,7 +65,8 @@ pca_reference <- prcomp(t(log2_tpm_2000_scaled), scale. = FALSE)
 plot(pca_reference$x[, 1], PC1,
      main = "Manual PCA vs prcomp() verification",
      xlab = "prcomp PC1",
-     ylab = "Manual PC1") # PC1 scores should be identical (should give a straight diagonal line in the plot)
+     ylab = "Manual PC1") # PC1 scores should be identical (should give a straight
+                          # diagonal line in the plot)
 ```
 
 PC1 and PC2 together explain 34.5% of the total variance, and 38 PCs are needed to explain 80% of the total variance. This indicates that the expression data is high-dimensional and that no single axis captures the majority of the biological signal. We therefore visualize the three PCs to explore the cluster structure.
@@ -67,10 +85,11 @@ df_pca <- data.frame(
   Cluster = factor(kmeans_2000$k3$cluster)
 )
 # ggplot2 requires a data frame as input (rows = patients, columns = variables)
-# factor() converts the numeric cluster labels into categorical variables to assign colors
+# factor() converts numeric cluster labels into categorical variables to assign colors
 
 # 2. PCA colored by k-means cluster - PC1 vs. PC2
-cluster_colors <- c("1" = "#0C447C", "2" = "#D85A30", "3" = "#378ADD") # for the colors of the clusters
+cluster_colors <- c("1" = "#0C447C", "2" = "#D85A30", "3" = "#378ADD")
+# for the colors of the clusters
 
 ggplot(df_pca, aes(PC1, PC2, color = Cluster)) +
   geom_point(size = 3, alpha = 0.8) +
@@ -106,7 +125,8 @@ We now compare the k-means clusters to the known molecular subtype classificatio
 # 1. Add subtype annotations to PCA data frame
 df_pca$Moffitt   <- ifelse(is.na(moffitt_named), "Unknown", moffitt_named)
 df_pca$Bailey <- ifelse(is.na(bailey_named),   "Unknown", bailey_named)
-# ifelse() replaces NA with the string "Unknown" because otherwise NA patients would be dropped from the plot (making the clusters smaller)
+# ifelse() replaces NA with the string "Unknown" because otherwise NA patients would be
+# dropped from the plot (making the clusters smaller)
 
 # 2. PCA colored by k-Means cluster, shape = Bailey subtype
 ggplot(df_pca, aes(PC1, PC2, color = Cluster, shape = Bailey)) +
@@ -143,14 +163,17 @@ We now apply UMAP to the scaled expression matrix to assess whether the cluster 
 
 ```{r umap}
 # 1. Set seed for reproducibility
-set.seed(42) # otherwise the layout would be differnt each time since umap() also uses random initialization
+set.seed(42) # otherwise the layout would be differnt each time since umap() also uses
+             # random initialization
 
 # 2. Using the umap() function on the scaled expression matrix (2000 HVGs)
-umap_result <- umap(t(log2_tpm_2000_scaled)) # umap() needs dimension patients x genes so we apply t()
+umap_result <- umap(t(log2_tpm_2000_scaled)) # umap() needs dimension patients x genes
+                                             # so we apply t()
 
 # 3. Build data frame for plotting
 df_umap <- data.frame(
-  UMAP1   = umap_result$layout[, 1], # umap() results as a matrix (columns = resulting UMAP coordinates, rows = patients)
+  UMAP1   = umap_result$layout[, 1], # umap() results as a matrix (columns = resulting
+                                     # UMAP coordinates, rows = patients)
   UMAP2   = umap_result$layout[, 2],
   Cluster  = factor(kmeans_2000$k3$cluster),
   Moffitt  = ifelse(is.na(moffitt_named),   "Unknown", moffitt_named),
@@ -209,21 +232,27 @@ Before plotting the heatmap, we first prepare the column annotations. We start b
 driver_genes <- c("KRAS", "TP53", "SMAD4", "CDKN2A")
 
 # 2. Get all patient IDs from the expression matrix
-patients <- colnames(log2_tpm_2000_scaled) # this defines the exact patient order we need our annotation to match later patients
+patients <- colnames(log2_tpm_2000_scaled) # this defines the exact patient order we
+# need our annotation to match later patients
 
 # 3. Shorten IDs to first 12 characters
-# The first 12 characters of the barcode identify the patients uniquely and do not change between the different data types 
+# The first 12 characters of the barcode identify the patients uniquely and do not
+# change between the different data types 
 maf_ids <- substr(maf_data$Tumor_Sample_Barcode, 1, 12)
 exp_ids <- substr(colnames(log2_tpm_2000_scaled), 1, 12)
 
 # 4. Create mutation status matrix (patients x genes)
-# We iterate over all selected driver genes and create one mutation status column per gene
+# Iterate over all selected driver genes and create one mutation status column per gene
 mutation_matrix <- sapply(driver_genes, function(gene) {
-  mutated_patients <- unique(maf_ids[maf_data$Hugo_Symbol == gene]) # Identify all patients carrying a mutation in the current gene (duplicates are ignored)
-  as.integer(exp_ids %in% mutated_patients) # Creates a binary vector indicating mutation status for each patient (1 = mutated, 0 = not mutated)
+  mutated_patients <- unique(maf_ids[maf_data$Hugo_Symbol == gene]) # Identify all
+  # patients carrying a mutation in the current gene (duplicates are ignored)
+  as.integer(exp_ids %in% mutated_patients) # Creates a binary vector indicating
+  # mutation status for each patient (1 = mutated, 0 = not mutated)
 })
 
-rownames(mutation_matrix) <- colnames(log2_tpm_2000_scaled) # Assign patient IDs as row names to match the expression matrix
+rownames(mutation_matrix) <- colnames(log2_tpm_2000_scaled) # Assign patient IDs as row
+                                                            # names to match the
+                                                            # expression matrix
 
 # 5. Check results
 dim(mutation_matrix) # 183 patients x 4 genes
@@ -248,19 +277,22 @@ clinical_annotation <- data.frame(
 Now we have to combine all of these annotations with the previous subtype annotations into one dataframe to plot the heatmaps.
 
 ```{r heatmap}
-# To ensure that all three heatmaps display patients and genes in the same order, the clustering is computed once (otherwise pheatmap() would result in a slightly different order)
+# To ensure that all three heatmaps display patients and genes in the same order, the
+# clustering is computed once (otherwise pheatmap() would result in different order)
 patient_clustering <- hclust(as.dist(1 - cor(log2_tpm_2000_scaled)), 
                               method = "complete")
 gene_clustering    <- hclust(as.dist(1 - cor(t(log2_tpm_2000_scaled))), 
                               method = "complete")
 
-# Symmetric breaks centered at 0 so the diverging color scale (blue = down, orange = up) is balanced despite skewed value range (otherwise the heatmap appears dull)
+# Symmetric breaks centered at 0 so the diverging color scale (blue = down, orange = up)
+# is balanced despite skewed value range (otherwise the heatmap appears dull)
 limit <- max(abs(range(log2_tpm_2000_scaled, na.rm = TRUE)))
 
 breaks <- seq(-limit, limit, length.out = 101)
 col_fun <- colorRampPalette(c("#0C447C", "#FFFFFF", "#D85A30"))(100)
 
-# Heatmap 1: Cluster + subtype annotations (visualize whether the k-means clusters align with etablished molecular subtypes)
+# Heatmap 1: Cluster + subtype annotations (visualize whether the k-means clusters align
+# with etablished molecular subtypes)
 annotation_subtypes <- data.frame(
   Cluster   = factor(kmeans_2000$k3$cluster),
   Moffitt   = as.factor(moffitt_named),
@@ -271,7 +303,10 @@ annotation_subtypes <- data.frame(
 colors_subtypes <- list(
   Cluster   = cluster_colors,
   Moffitt   = c("Basal" = "#D85A30", "Classical" = "#F7DED6"),
-  Bailey    = c("Squamous" = "#042C53", "Immunogenic" = "#185FA5", "Progenitor" = "#85B7EB", "ADEX" = "#D7EAFD")
+  Bailey    = c("Squamous" = "#042C53",
+                "Immunogenic" = "#185FA5",
+                "Progenitor" = "#85B7EB",
+                "ADEX" = "#D7EAFD")
 )
 
 pheatmap(log2_tpm_2000_scaled,
@@ -285,13 +320,18 @@ pheatmap(log2_tpm_2000_scaled,
          cluster_cols     = patient_clustering,
          main = "Expression Heatmap - Cluster & Subtypes")
 
-# Heatmap 2: Cluster + driver Mutations (visualize whether mutation status of key driver genes differs between cluters)
+# Heatmap 2: Cluster + driver Mutations (visualize whether mutation status of key driver
+# genes differs between cluters)
 annotation_mutations <- data.frame(
   Cluster = factor(kmeans_2000$k3$cluster),
-  KRAS    = factor(mutation_matrix[, "KRAS"], levels = c(0, 1), labels = c("not mutated", "mutated")),
-  TP53    = factor(mutation_matrix[, "TP53"], levels = c(0, 1), labels = c("not mutated", "mutated")),
-  SMAD4   = factor(mutation_matrix[, "SMAD4"], levels = c(0, 1), labels = c("not mutated", "mutated")),
-  CDKN2A  = factor(mutation_matrix[, "CDKN2A"], levels = c(0, 1), labels = c("not mutated", "mutated")),
+  KRAS    = factor(mutation_matrix[, "KRAS"], levels = c(0, 1),
+                   labels = c("not mutated", "mutated")),
+  TP53    = factor(mutation_matrix[, "TP53"], levels = c(0, 1),
+                   labels = c("not mutated", "mutated")),
+  SMAD4   = factor(mutation_matrix[, "SMAD4"], levels = c(0, 1),
+                   labels = c("not mutated", "mutated")),
+  CDKN2A  = factor(mutation_matrix[, "CDKN2A"], levels = c(0, 1),
+                   labels = c("not mutated", "mutated")),
   row.names = colnames(log2_tpm_2000_scaled)
 )
 
@@ -314,7 +354,8 @@ pheatmap(log2_tpm_2000_scaled,
          cluster_cols     = patient_clustering,
          main = "Expression Heatmap - Driver Mutations")
 
-# Heatmap 3: Cluster + clinical Variables (visualize whether clusters differ in clinical features)
+# Heatmap 3: Cluster + clinical Variables (visualize whether clusters differ in clinical
+# features)
 annotation_clinical <- data.frame(
   Cluster = factor(kmeans_2000$k3$cluster),
   Stage   = as.factor(clinical_annotation$Stage),
@@ -354,3 +395,12 @@ pheatmap(log2_tpm_2000_scaled,
 ```
 
 The expression heatmaps reveal that cluster 3 is enriched for Classical/Progenitor patients. Driver gene mutations and clinical variables show no strong cluster-specific enrichment, suggesting that the identified clusters primarily reflect transcriptional subtype differences rather than mutational or clinical features.
+
+
+### Saving the workspace
+
+```{r save_workspace, include=FALSE}
+# Save the workspace in the repository root (topic05_team05)
+# Subsequent analyses load it via "../../name_workspace.RData"
+save.image("../../Visualizing_Clusters_workspace.RData")
+```

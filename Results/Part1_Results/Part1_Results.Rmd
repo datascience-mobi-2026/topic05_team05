@@ -2,8 +2,10 @@
 title: "Part 1 Results: Copy Number Alterations"
 author: "Maike Kohl, Lisa Knebel, Alexander Haß, Tristan Wilms"
 output:
-  github_document: default
-  pdf_document: default
+  pdf_document:
+    latex_engine: xelatex
+  github_document:
+linestretch: 1.1
 ---
 
 ## Research Question
