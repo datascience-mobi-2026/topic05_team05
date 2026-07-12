@@ -20,6 +20,17 @@ The goal of this analysis is to understand how genomic alterations contribute to
 The complete analysis workflow, including all preprocessing steps, statistical analyses and code can be found in the corresponding [Analysis/Part4](../../Analysis/Part4_Genotype_Phenotype_Links/) folder.
 
 ---
+# 4.1 & 4.2 Log-transformation of TPM data, quality control and Exploratory Data Analysis
+
+
+# 4.3 Cis-Effects: Does Alteration of a Gene Change Its Own Expression?
+
+
+
+# 4.4 Trans-Effects: Does Alteration of a Driver Affect Downstream Pathways?
+
+
+
 
 # 4.5 Defining Multi-Layer Alteration Status
 
