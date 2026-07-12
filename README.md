@@ -107,10 +107,11 @@ if (!require("BiocManager", quietly = TRUE))
 BiocManager::install(c("TCGAbiolinks", "maftools", "SummarizedExperiment", "RTCGAToolbox"))
 ```
 
-Detailed instructions on how to download and extract the required datasets can be found in the [Data Download](Analysis/Data%20Download//Data%20Download.Rmd) document.
+Detailed instructions on how to download and extract the required datasets can be found in the [Data Download](Analysis/Data%20Download/Data%20Download.Rmd) document.  
+Please make sure that this document is completed first before running any of our analysis .Rmd files. The subsequent analyses should be executed in the order presented in this repository, as each part saves an updated local workspace that is loaded and extended by the following analysis step.
 
 **General Libraries:**  
-The following general libraries were used throughout the whole project and appear repeatedly across different analysis steps. These are standard packages commonly employed for data visualization and processing. Please ensure that all corresponding packages are installed prior to running any part of our workflow.
+The following general libraries were used throughout the whole project and appear repeatedly across different analysis steps. These are standard packages commonly employed for data visualization and processing. Please ensure that all corresponding packages are installed.
 
 ```{r}
 library(ggplot2)
@@ -174,7 +175,7 @@ The repository is organized into separate folders for analyses, documents, figur
 
 ```
 main/
-├── Analysis/                               # contains all detailed analyses with code as .Rmd and .pdf files
+├── Analysis/                               # contains all detailed analyses with code as .Rmd files
 │   ├── Data_Download/
 │   ├── Part1_Somatic_Mutation_Landscape/         
 │   ├── Part2_Copy_Number_Alterations/
@@ -183,6 +184,7 @@ main/
 │   └── Part5_Outcome_Prediction/
 │
 ├── Documents/
+│   ├── Analysis/                           # contains all detailed analyses with code as .pdf files
 │   ├── Paper/                              # original papers provided for the project
 │   ├── Project_Proposal.pdf                # original project proposal presentation
 │   └── Project_Poster.pdf                  # final project poster
@@ -210,9 +212,11 @@ main/
 
 ## Results
 
-The results of each analysis part are documented in the [Results](Results/) folder, where the most important methods, key findings and corresponding plots are summarized in individual result documents. The complete R Markdown files, including all preprocessing steps statistical analyses and code are available in the corresponding files within the [Analysis](Analysis/) folder.
-
+The results of each analysis part are documented in the [Results](Results/) folder, where the most important methods, key findings and corresponding plots are summarized in individual result documents.  
 For easy navigation between the individual result documents, see the [Results Overview](Results/README.md).
+
+The complete R Markdown files, including all preprocessing steps, statistical analyses and code are available in the corresponding files within the [Analysis](Analysis/) folder.  
+In addition, rendered PDF versions of the analysis documents are available in the [Documents](Documents/Analysis/) folder.
 
 The repository also includes our original [Project Proposal](Documents/Project%20Proposal.pdf) and the final [Project Poster](Documents/Project%20Poster.pdf).
 
