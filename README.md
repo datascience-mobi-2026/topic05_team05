@@ -148,6 +148,19 @@ if (!require("org.Hs.eg.db", quietly = TRUE))
 **Part 4:**  
 For further analysis in this part the following libraries and packages were used:
 
+```{r}
+library(ggplot2)
+library(tidyr)
+library(factoextra)
+library(survival)
+library(survminer)
+library(fgsea)
+library(msigdbr)
+library(dplyr)
+library(ggpubr)
+library(org.Hs.eg.db) # In order to link Gene IDs to human-readable gene symbols and names for biological interpretation
+```
+
 **Part 5:**  
 For further analysis in this part the following libraries and packages were used:
 
