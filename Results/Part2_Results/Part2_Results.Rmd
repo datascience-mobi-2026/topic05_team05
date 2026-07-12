@@ -43,7 +43,7 @@ This co-occurence indicates the simultaneous presence of both mechanisms to maxi
 
 The sCNA Data this part focuses on was then added onto the Oncoprint from Part 1, which captures the full cooperative picture of multi-layer analyses. 
 
-![](../../Figures/Par25/Extended_Oncoprint.png)
+![](../../Figures/Part2/Extended_Oncoprint.png)
 
 ### 2.6 Two-Hit Mechanism
 
