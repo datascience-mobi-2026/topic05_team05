@@ -125,7 +125,7 @@ statistical analyses and code can be found in the corresponding analysis
 document:
 
 - [Part 2.0
-  Analysis](../../Analysis/Part2_Copy_Number_Alteration/2.0%20sCNA%Analysis.Rmd)
+  Analysis](../../Analysis/Part2_Copy_Number_Alterations/2.0%20sCNA%Analysis.Rmd)
 
 For an overview of all project results, return to the [Results
 Overview](../README.md).

@@ -163,7 +163,7 @@ The detailed analysis workflow, including preprocessing steps statistical analys
 - [Part 5.1 Analysis](../../Analysis/Part5_Outcome_Prediction/5.1%20KRAS%20Variant%20Level%20Analysis.Rmd)
 - [Part 5.2 Analysis](../../Analysis/Part5_Outcome_Prediction/5.2%20WGCNA%20-%20Co-Expression%20Network%20Analysis.Rmd)
 - [Part 5.3 Analysis](../../Analysis/Part5_Outcome_Prediction/5.3%20Supervised%20Integration%20Mutation%20Prediction.Rmd)
-- [Part 5.4 Analysis](../../Analysis/Part5_Outcome_Prediction/5.4%20Non-negative%20Matrix%20Factorisation%20.Rmd)
+- [Part 5.4 Analysis](../../Analysis/Part5_Outcome_Prediction/5.4%20Non-negative%20Matrix%20Factorisation.Rmd)
 - [Part 5.5 Analysis](../../Analysis/Part5_Outcome_Prediction/5.5%20Translational%20Drug%20Discovery%20Pipeline.Rmd)
 
 For an overview of all project results, return to the [Results Overview](../README.md).

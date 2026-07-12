@@ -226,7 +226,7 @@ document:
 - [Part 5.3
   Analysis](../../Analysis/Part5_Outcome_Prediction/5.3%20Supervised%20Integration%20Mutation%20Prediction.Rmd)
 - [Part 5.4
-  Analysis](../../Analysis/Part5_Outcome_Prediction/5.4%20Non-negative%20Matrix%20Factorisation%20.Rmd)
+  Analysis](../../Analysis/Part5_Outcome_Prediction/5.4%20Non-negative%20Matrix%20Factorisation.Rmd)
 - [Part 5.5
   Analysis](../../Analysis/Part5_Outcome_Prediction/5.5%20Translational%20Drug%20Discovery%20Pipeline.Rmd)
 
