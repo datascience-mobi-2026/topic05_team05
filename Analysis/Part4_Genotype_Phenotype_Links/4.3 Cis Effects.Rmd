@@ -1,0 +1,59 @@
+---
+title: "4.3 Cis-Effect"
+authors: "Lisa Knebel, Maike Kohl, Alexander Haß, Tristan Wilms"
+date: "2026-05-04"
+---
+
+16. No Significant Cis-Effects could be measured
+
+
+```{r}
+
+# Choosing the main 4 drivers
+all_drivers <- c("CDKN2A", "SMAD4", "TP53", "KRAS")
+
+if(length(shared_patients) > 0) {
+  cat("\n--- Generating Boxplots for Selected Drivers ---\n")
+  
+  for(gene in all_drivers) {
+    if(gene %in% rownames(tpm_mat) && gene %in% rownames(gistic_mat)) {
+      
+      expression_values <- as.numeric(tpm_mat[gene, match(shared_patients, tpm_patients)])
+      gistic_values     <- as.numeric(gistic_mat[gene, match(shared_patients, gistic_patients)])
+      
+      plot_data <- data.frame(
+        Expression = expression_values,
+        GISTIC     = as.factor(gistic_values)
+      )
+      plot_data <- na.omit(plot_data)
+      
+      if(length(unique(plot_data$GISTIC)) >= 2) {
+        
+        # P-values (Kruskal-Wallis Test)
+        p_test <- kruskal.test(Expression ~ GISTIC, data = plot_data)
+        p_val  <- p_test$p.value
+        p_label <- sprintf("Kruskal-Wallis p = %.5f", p_val)
+        if(p_val < 0.00001) p_label <- sprintf("Kruskal-Wallis p = %.2e", p_val)
+        
+        # Illustrating the Box plots
+        boxplot(Expression ~ GISTIC, data = plot_data,
+                main = paste("Cis Effect:", gene),
+                sub  = p_label,
+                xlab = "GISTIC Copy Number Status",
+                ylab = "Log2 Expression",
+                col  = "steelblue",
+                outline = FALSE) 
+        
+        # Integration of the individual patients (points)
+        stripchart(Expression ~ GISTIC, data = plot_data,
+                   method = "jitter", 
+                   jitter = 0.2,       
+                   pch = 16,           
+                   col = "#00000033",  
+                   vertical = TRUE,    
+                   add = TRUE)         
+      }
+    }
+  }
+}
+```
