@@ -4,35 +4,33 @@ output: html_document
 date: "2026-05-11"
 ---
 
-## Wie häufig kommen Gene von Interesse in Patienten vor?
 ```{r}
-# Definiert eine Funktion, die einen Dataframe, die Spalte paper_Mutated.SMGs und die darin vorkommenden Gene von Interesse als Input nimmt.
+library(dplyr)      # Data manipulation
+library(stringr)    # String operations
+library(tidyr)      # Data reshaping
+library(ggplot2)    # Plotting
+library(purrr)      # Functional programming helpers
+
+
+# Function to extract mutation flags for selected SMGs
 extract_SMG_mutations <- function(df,
                                   column = "paper_Mutated.SMGs",
                                   genes = c("KRAS", "TP53", "CDKN2A", "SMAD4")) {
   
+  smg_col <- as.character(df[[column]])                 # Convert mutation column to character
+  smg_list <- strsplit(smg_col, ",\\s*")                # Split comma-separated gene lists
   
-  # Spalte paper_Mutated.SMGs als Vektor extrahieren
-  smg_col <- df[[column]]
-  
-  # Kommagetrennte Gene splitten, so dass die Gene of Interest alleine dastehen
-  smg_list <- strsplit(smg_col, ",\\s*")
-  
-  # Für jedes Gen erzeugt es eine neue Spalte die x_mut heißt und prüft pro Patient was für gene in diesem sind. Wenn NA = wird NA zurückgegeben, wenn TRUE = wird hinzugefügt, wenn FALSE = wird nicht hinzugefügt
-  for (g in genes) {
+  for (g in genes) {                                    # Loop through each gene of interest
     df[[paste0(g, "_mut")]] <- sapply(smg_list, function(x) {
-      if (all(is.na(x))) {
-        return(NA)        # Patient hat keine Info
-      } else {
-        return(g %in% x)  # TRUE oder FALSE
-      }
+      if (all(is.na(x))) return(NA)                     # If no mutation info → return NA
+      return(g %in% x)                                  # TRUE if gene mutated, FALSE otherwise
     })
   }
-  # Gibt den data frame zurück
-  return(df)
+  
+  return(df)                                            # Return updated dataframe
 }
-```
 
+<<<<<<< Updated upstream:Analysis/Part1_Somatic_Mutation_Landscape/Group_5_Team_5_Data_Analysis.Rmd
 ```{r}
 # Gibt mir die Anzahl der NAs in der Spalte
 count_NAs_in_column <- function(df, column) {
@@ -48,37 +46,167 @@ count_NAs_in_column(combined_tpm_clin_clean_20percent, "paper_Mutated.SMGs")
 
 ```{r}
 # Fügt in die alte Version 4 neue Spalten mit x_mut ein für die 4 Gene
+=======
+>>>>>>> Stashed changes:Group_5_Team_5_Data_Analysis.Rmd
 combined_tpm_clin_clean_20percent <- extract_SMG_mutations(
-  combined_tpm_clin_clean_20percent
+  combined_tpm_clin_clean_20percent                     # Apply SMG extraction to dataset
 )
-```
 
-```{r}
-# Funktion die alle Spalten findet die auf _mut enden
+
+# Function to compute mutation percentages for *_mut columns
 mutation_percentages <- function(df, suffix = "_mut") {
   
-  # Sucht alle Spalten die auf _mut enden
-  mut_cols <- grep(paste0(suffix, "$"), colnames(df), value = TRUE)
+  mut_cols <- grep(paste0(suffix, "$"), colnames(df), value = TRUE)   # Identify mutation columns
   
-  # Für jede Spalte Prozent mutiert berechnen
-  perc <- sapply(mut_cols, function(col) {
-    x <- df[[col]]
-    mean(x == TRUE, na.rm = TRUE) * 100
+  perc <- sapply(mut_cols, function(col) {                            # Compute percentage per column
+    
+    x <- as.character(df[[col]])                                      # Convert to character
+    x <- trimws(x)                                                    # Remove whitespace
+    
+    x_logical <- ifelse(                                              # Normalize encodings to TRUE/FALSE
+      x %in% c("TRUE","True","true","1","Mut","MUT","Yes","YES","Y","mut","T"),
+      TRUE,
+      ifelse(
+        x %in% c("FALSE","False","false","0","WT","wt","No","NO","N","nomut","F"),
+        FALSE,
+        NA
+      )
+    )
+    
+    mean(x_logical, na.rm = TRUE) * 100                               # Compute percentage of TRUE values
   })
   
-  # Erstellt ein Dataframe mit den Genen, wobei _mut enfernt wurde aus dem Namen und der Berechneten Prozentzahl
-  result <- data.frame(
-    Gene = gsub(suffix, "", mut_cols),
-    Percent_Mutated = round(perc, 2)
+  data.frame(
+    Gene = gsub(suffix, "", mut_cols),                                # Remove "_mut" suffix
+    Percent_Mutated = round(as.numeric(perc), 2)                      # Round percentages
   )
-  # Gibt die Tabelle zurück
-  return(result)
 }
 
+mut_df <- mutation_percentages(combined_tpm_clin_clean_20percent)     # Compute mutation percentages
+
+
+# Plot: Percentage of mutated samples per gene
+p1 <- ggplot(mut_df, aes(x = reorder(Gene, -Percent_Mutated),         # Sort genes by mutation %
+                         y = Percent_Mutated)) +
+  geom_col(fill = "#D85A30") +                                        # Draw bars
+  coord_flip() +                                                      # Flip axes for readability
+  labs(
+    title = "Percentage of Mutated Samples per Gene",                 # Plot title
+    x = "Gene",                                                       # X-axis label
+    y = "Percent Mutated (%)"                                         # Y-axis label
+  ) +
+  theme_minimal() +                                                   # Clean theme
+  theme(
+    plot.title = element_text(hjust = 0.5, face = "bold", size = 30), # Title formatting
+    axis.title = element_text(face = "bold", size = 23),              # Axis title formatting
+    axis.text = element_text(size = 19)                               # Axis text formatting
+  )
+
+ggsave("mutation_percentages.svg", p1, width = 25.37, height = 18, units = "cm")   # Save SVG
+
+### Interpretation: KRAS shows the highest mutation frequency and is altered in nearly all samples, confirming its role as the dominant driver in pancreatic cancer. TP53 is the second most frequently mutated gene, present in most patients. SMAD4 and CDKN2A occur less often, indicating that their alterations contribute to tumor development in smaller subgroups. Overall, the plot highlights a mutation landscape strongly shaped by KRAS and TP53.
 ```
 
+
 ```{r}
-# Führt die Funktion auf den Datensatz aus und gibt uns unseren Daten
-mutation_percentages(combined_tpm_clin_clean_20percent)
+# Define driver genes of interest
+driver_genes <- c("TP53", "KRAS", "CDKN2A", "SMAD4")                  # Driver gene list
+
+
+# Extract SNV/indel mutations from MAF
+maf_mut <- maf_data %>%
+  filter(Hugo_Symbol %in% driver_genes) %>%                           # Keep only driver genes
+  select(Tumor_Sample_Barcode, Hugo_Symbol) %>%                       # Keep relevant columns
+  distinct()                                                          # Remove duplicates
+
+
+# Extract mutations from clinical annotation
+clin_mut <- clin %>%
+  select(patient, paper_Mutated.SMGs) %>%                             # Select mutation column
+  mutate(gene_list = str_split(paper_Mutated.SMGs, ",\\s*")) %>%      # Split gene lists
+  unnest(gene_list) %>%                                               # Expand into long format
+  filter(gene_list %in% driver_genes) %>%                             # Keep driver genes
+  rename(Hugo_Symbol = gene_list,                                     # Rename columns
+         Tumor_Sample_Barcode = patient) %>%
+  distinct()                                                          # Remove duplicates
+
+
+# Extract copy-number mutations from GISTIC
+gistic_driver <- gistic_allbygene %>%
+  filter(Gene.Symbol %in% driver_genes)                               # Keep driver genes
+
+gistic_long <- gistic_driver %>%
+  pivot_longer(
+    cols = -Gene.Symbol,                                              # Convert wide → long
+    names_to = "Tumor_Sample_Barcode",                                # Patient column
+    values_to = "gistic_score"                                        # Copy-number score
+  )
+
+gistic_mut <- gistic_long %>%
+  filter(gistic_score %in% c(-2, 2)) %>%                              # Deep deletion or amplification
+  rename(Hugo_Symbol = Gene.Symbol) %>%                               # Rename gene column
+  distinct()                                                          # Remove duplicates
+
+
+# Combine all mutation sources
+all_mut <- bind_rows(maf_mut, clin_mut, gistic_mut) %>%               # Combine all mutation sources
+  distinct()                                                          # Remove duplicates
+
+
+# Compute mutation percentages per driver gene
+all_patients <- all_mut %>%
+  pull(Tumor_Sample_Barcode) %>%                                      # Extract patient IDs
+  unique()                                                            # Unique patient list
+
+n_all <- length(all_patients)                                         # Total number of patients
+
+mutation_df <- tibble(
+  gene = driver_genes,                                                # Gene column
+  percent = map_dbl(driver_genes, function(g) {                       # Compute mutation %
+    mutated <- all_mut %>%
+      filter(Hugo_Symbol == g) %>%                                    # Filter for gene
+      pull(Tumor_Sample_Barcode) %>%                                  # Extract patients
+      unique()                                                        # Unique mutated patients
+    100 * length(mutated) / n_all                                     # Compute percentage
+  })
+) %>%
+  arrange(desc(percent))                                              # Sort descending
+
+
+# Colors for driver genes
+custom_colors <- c(
+  "TP53"   = "#378ADD",
+  "CDKN2A" = "#378ADD",
+  "SMAD4"  = "#378ADD",
+  "KRAS"   = "#D85A30"
+)
+
+
+# Plot: Mutation Frequency of Driver Genes
+p2 <- ggplot(mutation_df, aes(x = reorder(gene, -percent),            # Sort genes by mutation %
+                              y = percent, fill = gene)) +
+  geom_col(width = 0.7) +                                             # Draw bars
+  scale_fill_manual(values = custom_colors) +                         # Apply custom colors
+  geom_text(aes(label = sprintf("%.1f%%", percent)),                  # Add percentage labels
+            vjust = -0.5, size = 5) +
+  labs(
+    title = "Mutation Frequency of Driver Genes",                     # Plot title
+    x = "Driver Gene",                                                # X-axis label
+    y = "Mutated Patients (%)"                                        # Y-axis label
+  ) +
+  theme_bw(base_size = 14) +                                          # Clean theme
+  theme(legend.position = "none")                                     # Hide legend
+
+ggsave("driver_gene_mutation_frequencies.svg", p2, width = 8, height = 6)   # Save SVG
+
+
+
+### Interpretation:
+# KRAS is the most frequently altered driver gene in the cohort, with nearly 90% of patients
+# carrying a KRAS mutation. TP53 follows as the second most common driver, mutated in roughly
+# three‑quarters of all samples, highlighting its central role in pancreatic tumor progression.
+# SMAD4 and CDKN2A show substantially lower mutation frequencies, indicating that they contribute
+# to tumorigenesis in smaller patient subgroups. Overall, the mutation landscape is dominated by
+# KRAS and TP53, consistent with the canonical genetic architecture of pancreatic adenocarcinoma.
 ```
 

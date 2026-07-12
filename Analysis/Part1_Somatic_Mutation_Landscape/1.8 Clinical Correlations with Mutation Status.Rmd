@@ -1,6 +1,8 @@
 ---
 title: "1.8 Clinical Correlations with Mutation Status"
-output: html_document
+output:
+  pdf_document: default
+  html_document: default
 date: "2026-06-01"
 ---
 
