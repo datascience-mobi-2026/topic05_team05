@@ -111,13 +111,18 @@ The heatmap shows that all four major PAAD driver genes are altered across multi
 
 # 4.6 Genome-Wide Differential Expression Between Alteration Groups
 
+Differential expression analysis shows only modest or no expression differences between altered and intact groups for each driver gene. As a result, the volcano plots contain few strongly regulated genes. When these weak DE signals are ranked for GSEA, none of the Hallmark pathways reach significance. This is expected in PAAD, where driver mutations such as KRAS, TP53, SMAD4, and CDKN2A typically do not produce strong transcriptomic stratification, leading fgsea to return no enriched pathways.
 
+![](../../Figures/Part4/Volcano_Plot_KRAS.png)
+![](../../Figures/Part4/Volcano_Plot_TP53.png)
+![](../../Figures/Part4/Volcano_Plot_CDKN2A.png)
+![](../../Figures/Part4/Volcano_Plot_SMAD4.png)
 
 # 4.7 Comparing Perturbation Signatures Across Drivers
 
+The UpSet plot shows substantial overlap among the top 200 differentially expressed genes associated with KRAS, TP53, SMAD4, and CDKN2A alterations. The largest intersections involve genes shared across multiple drivers, indicating that these mutations trigger broadly similar downstream transcriptional responses. Unique gene sets exist for each driver, but the dominant pattern is shared perturbation, reflecting the convergent biology of PAAD where different driver mutations affect overlapping pathways and cellular programs. Interestingly SMAD4 despite not being the most mutated gene is the one which has the highest overlaps with other genes, while KRAS has the most combined overlaps with another driver mutation.
 
-
-
+![](../../Figures/Part4/UpSet_Plot_Overlap_Genes.png)
 
 
 
