@@ -82,7 +82,8 @@ In order to answer this question a Gene Set Enrichment Analysis (GSEA) was done 
 ![](../../Figures/Part4/GSEA.png)
 
 
-# 4.3 Cis-Effects: Does Alteration of a Gene Change Its Own Expression?
+# 4.3 Cis-Effects 
+## Does Alteration of a Gene Change Its Own Expression?
 
 To investigate potential cis-effects, we performed a correlation analysis between genomic alterations—identified using GISTIC—and the corresponding transcript expression levels (TPM). Due to the fact that the p-values were all above the limit of 5%, there was no significant cis-effect detectable, indicating that these specific genomic alterations do not drive the observed expression changes in a statistically significant manner. 
 
@@ -90,7 +91,7 @@ To investigate potential cis-effects, we performed a correlation analysis betwee
 
 
 # 4.4 Trans-Effects
-# Does Alteration of a Driver Affect Downstream Pathways?
+## Does Alteration of a Driver Affect Downstream Pathways?
 
 To explore trans-effects, we analyzed the Epithelial-to-Mesenchymal Transition (EMT) score in relation to the SMAD4 status. 
 Despite it being considered a tumor suppressor SMAD4 activity has previously been linked to the progression towards the aggresssive mesenchymal cancer type.
