@@ -222,7 +222,7 @@ document:
 - [Part 5.1
   Analysis](../../Analysis/Part5_Outcome_Prediction/5.1%20KRAS%20Variant%20Level%20Analysis.Rmd)
 - [Part 5.2
-  Analysis](../../Analysis/Part5_Outcome_Prediction/5.2%20WGCNA%20-%20Co-Expression%20Network%20Analysis.Rmd)
+  Analysis](../../Analysis/Part5_Outcome_Prediction/5.2%20WGCNA--Co-Expression%20Network%20Analysis.Rmd)
 - [Part 5.3
   Analysis](../../Analysis/Part5_Outcome_Prediction/5.3%20Supervised%20Integration%20Mutation%20Prediction.Rmd)
 - [Part 5.4
