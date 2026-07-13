@@ -34,7 +34,7 @@ The complete analysis workflow, including all preprocessing steps, statistical a
 
 # 4.5 Defining Multi-Layer Alteration Status
 
-
+The heatmap shows that all four major PAAD driver genes are altered across multiple patients, exclusively through single‑hit events (SNVs or deep deletions). No double‑hit cases are observed, indicating that while these drivers are frequently disrupted, they typically occur through a single genomic mechanism per gene. The pattern reflects the characteristic PAAD landscape, where KRAS activation and TP53 loss dominate, with CDKN2A and SMAD4 contributing additional tumor‑suppressor disruption in subsets of tumors.
 
 # 4.6 Genome-Wide Differential Expression Between Alteration Groups
 

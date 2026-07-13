@@ -1,10 +1,21 @@
 ---
 title: "4.5 Defining Multi-Layer Alteration Status"
-output: html_document
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
 date: "2026-06-04"
 ---
 
 ```{r}
+# Load the workspace generated during the Data Download step
+load("../../PAAD_workspace.RData")
+```
+
+```{r}
+## Transpose GISTIC data
+gistic_df <- as.data.frame(t(gistic_allbygene))
+
 # Extract patient IDs from MAF - takes only the first 12 characters from the TCGA ID
 maf_patients <- substr(maf_data$Tumor_Sample_Barcode, 1, 12)
 
@@ -106,11 +117,13 @@ Heatmap(
   row_title = "Genes",                                     # row title
   column_title = "Patients",                               # column title
   heatmap_legend_param = list(
-    at = c(0, 1, 2),                                       # legend values
-    labels = c("Intact", "Altered", "Double-Hit")          # legend labels
+  at = c(0, 1, 2),                                         # legend values
+  labels = c("Intact", "Altered", "Double-Hit")            # legend labels
   )
 )
-
-### Interpretation: The heatmap shows that all four major PAAD driver genes—KRAS, TP53, CDKN2A, and SMAD4—are altered across a substantial fraction of patients, almost exclusively through single‑hit events (SNVs or deep deletions). No double‑hit cases are observed, indicating that while these drivers are frequently disrupted, they typically occur through a single genomic mechanism per gene. The pattern reflects the characteristic PAAD landscape, where KRAS activation and TP53 loss dominate, with CDKN2A and SMAD4 contributing additional tumor‑suppressor disruption in subsets of tumors.
 ```
+Interpretation: The heatmap shows that all four major PAAD driver genes—KRAS, TP53, CDKN2A, and SMAD4—are altered in multiple patients, exclusively through single‑hit events (SNVs or deep deletions). No double‑hit cases are observed, indicating that while these drivers are frequently disrupted, they typically occur through a single genomic mechanism per gene. The pattern reflects the characteristic PAAD landscape, where KRAS activation and TP53 loss dominate, with CDKN2A and SMAD4 contributing additional tumor‑suppressor disruption in subsets of tumors.
 
+```{r save_workspace, include=FALSE}
+save.image("PAAD_workspace.RData")
+```

@@ -1,0 +1,246 @@
+---
+title: "4.6 Genome-Wide Differential Expression Between Alteration Groups"
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
+date: "2026-06-09"
+---
+
+```{r}
+knitr::opts_chunk$set(cache = FALSE)
+```
+
+
+```{r}
+# Load the workspace generated during the Data Download step
+load("../../PAAD_workspace.RData")
+```
+
+```{r}
+## Transpose GISTIC data
+gistic_df <- as.data.frame(t(gistic_allbygene))
+
+# Extract patient IDs from MAF - takes only the first 12 characters from the TCGA ID
+maf_patients <- substr(maf_data$Tumor_Sample_Barcode, 1, 12)
+
+# Keep only unique patient IDs
+maf_patients <- unique(maf_patients)
+
+# Extract patient IDs from GISTIC rownames - takes only the first 12 characters from the TCGA ID
+gistic_patients <- substr(rownames(gistic_df), 1, 12)
+
+# Keep only unique patient IDs
+gistic_patients <- unique(gistic_patients)
+
+# Combine both sources into one unified patient list
+patient_ids <- sort(unique(c(maf_patients, gistic_patients)))
+```
+
+
+```{r}
+# Prepare GISTIC matrix: keep only patient columns
+gistic_numeric <- gistic_allbygene[, 4:ncol(gistic_allbygene)]   # remove annotation columns
+
+# Set gene names as rownames
+rownames(gistic_numeric) <- gistic_allbygene$gene.symbol         # assign gene names
+
+# Function to build multi-layer alteration matrix
+build_multilayer_alteration_matrix <- function(maf_df, gistic_mat, genes, patients) {
+
+  # Create empty matrix
+  alt_matrix <- matrix(0, nrow = length(genes), ncol = length(patients))
+  rownames(alt_matrix) <- genes
+  colnames(alt_matrix) <- patients
+
+  for (gene in genes) {
+
+    # SNV/indel patients
+    mutated_patients <- substr(
+      maf_df$Tumor_Sample_Barcode[maf_df$Hugo_Symbol == gene],
+      1, 12
+    )
+
+    # Deep deletion patients (-2)
+    deepdel_patients <- colnames(gistic_mat)[gistic_mat[gene, ] == -2]
+    deepdel_patients <- substr(deepdel_patients, 1, 12)
+
+    # Mark SNV/indel
+    alt_matrix[gene, intersect(mutated_patients, patients)] <- 1
+
+    # Mark deep deletion
+    alt_matrix[gene, intersect(deepdel_patients, patients)] <- 1
+
+    # Double-hit
+    double_hit <- intersect(mutated_patients, deepdel_patients)
+    alt_matrix[gene, intersect(double_hit, patients)] <- 2
+  }
+
+  return(alt_matrix)
+}
+```
+
+```{r}
+# Creates of a list of the driver mutations 
+smg_genes <- c("KRAS", "TP53", "CDKN2A", "SMAD4") 
+
+# Execute the code
+alteration_matrix <- build_multilayer_alteration_matrix(
+  maf_df = maf_data,        # your mutation-level MAF
+  gistic_mat = gistic_numeric,    # your GISTIC CNA table
+  genes = smg_genes,        # your SMG list (e.g. TP53, KRAS, CDKN2A, SMAD4)
+  patients = patient_ids    # unified patient list
+)
+```
+
+### Differential Expression for a Driver Mutation
+```{r}
+run_driver_DE <- function(driver_gene, tpm_matrix, alteration_matrix) {
+  
+  status <- alteration_matrix[driver_gene, ]
+  
+  # Ensure TPM column names are 12-char TCGA IDs
+  colnames(tpm_matrix) <- substr(colnames(tpm_matrix), 1, 12)
+  
+  altered <- names(status)[status > 0]
+  intact  <- names(status)[status == 0]
+  
+  # Keep only patients that exist in TPM
+  altered <- intersect(altered, colnames(tpm_matrix))
+  intact  <- intersect(intact,  colnames(tpm_matrix))
+  
+  if (length(altered) < 3 | length(intact) < 3) {
+    stop(paste("Not enough samples for driver:", driver_gene))
+  }
+  
+  results <- data.frame(
+    gene = rownames(tpm_matrix),
+    log2FC = NA,
+    pvalue = NA
+  )
+  
+  for (i in 1:nrow(tpm_matrix)) {
+    expr_alt <- as.numeric(tpm_matrix[i, altered])
+    expr_int <- as.numeric(tpm_matrix[i, intact])
+    
+    results$log2FC[i] <- log2(mean(expr_alt + 1) / mean(expr_int + 1))
+    results$pvalue[i] <- wilcox.test(expr_alt, expr_int)$p.value
+  }
+  
+  results$padj <- p.adjust(results$pvalue, method = "BH")
+  results <- results[order(results$padj), ]
+  
+  return(results)
+}
+```
+
+### Run the Differential Expression for each Mutation
+```{r}
+DE_KRAS   <- run_driver_DE("KRAS",   tpm_matrix, alteration_matrix)
+DE_TP53   <- run_driver_DE("TP53",   tpm_matrix, alteration_matrix)
+DE_SMAD4  <- run_driver_DE("SMAD4",  tpm_matrix, alteration_matrix)
+DE_CDKN2A <- run_driver_DE("CDKN2A", tpm_matrix, alteration_matrix)
+```
+
+### Volcano Plots
+```{r}
+library(ggplot2)
+
+plot_volcano <- function(DE, driver_gene) {
+  
+  DE$significant <- DE$padj < 0.05 & abs(DE$log2FC) > 1
+  
+  ggplot(DE, aes(x = log2FC, y = -log10(padj))) +
+    geom_point(aes(color = significant), alpha = 0.7) +
+    scale_color_manual(values = c("grey", "red")) +
+    geom_vline(xintercept = c(-1, 1), linetype = "dashed", color = "blue") +
+    geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "blue") +
+    labs(
+      title = paste("Volcano Plot for", driver_gene),
+      x = "log2 Fold-Change (altered vs intact)",
+      y = "-log10 Adjusted p-value"
+    ) +
+    theme_minimal()
+}
+
+plot_volcano(DE_KRAS,   "KRAS")
+plot_volcano(DE_TP53,   "TP53")
+plot_volcano(DE_SMAD4,  "SMAD4")
+plot_volcano(DE_CDKN2A, "CDKN2A")
+
+### Interpretation: Differential expression analysis shows only modest expression differences between altered and intact groups for each driver gene. As a result, the volcano plots contain few strongly regulated genes. When these weak DE signals are ranked for GSEA, none of the Hallmark pathways reach significance. This is expected in PAAD, where driver mutations such as KRAS, TP53, SMAD4, and CDKN2A typically do not produce strong transcriptomic stratification, leading fgsea to return no enriched pathways.
+```
+
+### Ranking für GSEA
+```{r}
+### Load required packages
+if (!requireNamespace("msigdbr", quietly = TRUE))
+    install.packages("msigdbr")
+library(msigdbr)
+
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+BiocManager::install("fgsea")
+
+library(fgsea)
+library(dplyr)
+
+### Load Hallmark gene sets
+hallmark_df <- msigdbr(species = "Homo sapiens", category = "H")
+hallmark_sets <- split(hallmark_df$gene_symbol, hallmark_df$gs_name)
+
+### Ranking function (robust, avoids fgsea tie warnings)
+rank_for_gsea <- function(DE) {
+  ranking <- (DE$log2FC) * -log10(DE$padj + 1e-10)   # continuous ranking
+  names(ranking) <- DE$gene                          # gene names
+  ranking <- ranking[is.finite(ranking)]             # remove NA/Inf
+  ranking
+}
+### Check before Ranking
+check_DE <- function(DE, name) {
+  if (is.null(DE) || nrow(DE) == 0) {
+    stop(paste("DE object", name, "is empty or NULL"))
+  }
+  if (!all(c("gene", "log2FC", "padj") %in% colnames(DE))) {
+    stop(paste("DE object", name, "is missing required columns"))
+  }
+}
+
+check_DE(DE_KRAS, "KRAS")
+check_DE(DE_TP53, "TP53")
+check_DE(DE_SMAD4, "SMAD4")
+check_DE(DE_CDKN2A, "CDKN2A")
+
+### Build ranked vectors for each driver comparison
+rank_KRAS   <- rank_for_gsea(DE_KRAS)
+rank_TP53   <- rank_for_gsea(DE_TP53)
+rank_SMAD4  <- rank_for_gsea(DE_SMAD4)
+rank_CDKN2A <- rank_for_gsea(DE_CDKN2A)
+
+### Run fgsea for each driver
+fgsea_res_KRAS <- fgsea(pathways = hallmark_sets, stats = rank_KRAS)
+fgsea_res_TP53 <- fgsea(pathways = hallmark_sets, stats = rank_TP53)
+fgsea_res_SMAD4 <- fgsea(pathways = hallmark_sets, stats = rank_SMAD4)
+fgsea_res_CDKN2A <- fgsea(pathways = hallmark_sets, stats = rank_CDKN2A)
+
+### Clean results (sort by p-value)
+fgsea_res_KRAS   <- fgsea_res_KRAS   |> arrange(pval)
+fgsea_res_TP53   <- fgsea_res_TP53   |> arrange(pval)
+fgsea_res_SMAD4  <- fgsea_res_SMAD4  |> arrange(pval)
+fgsea_res_CDKN2A <- fgsea_res_CDKN2A |> arrange(pval)
+
+### Combine into one table
+fgsea_all <- bind_rows(
+  fgsea_res_KRAS   |> mutate(Driver = "KRAS"),
+  fgsea_res_TP53   |> mutate(Driver = "TP53"),
+  fgsea_res_SMAD4  |> mutate(Driver = "SMAD4"),
+  fgsea_res_CDKN2A |> mutate(Driver = "CDKN2A")
+)
+
+### Show top pathways per driver
+fgsea_all |> group_by(Driver) |> slice_head(n = 10)
+```
+
+```{r save_workspace, include=FALSE}
+save.image("PAAD_workspace.RData")
+```
