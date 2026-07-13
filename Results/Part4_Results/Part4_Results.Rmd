@@ -25,7 +25,16 @@ The complete analysis workflow, including all preprocessing steps, statistical a
 1. A (log2(TPM + 1)) transformation was applied to the expression matrix (TPM values). The pseudo count (+1) was applied in order to avoid log2(0) for unexpressed genes.
 Mathematically, this normalizes highly right-skewed data. Biologically, this ensures that e.g. extremely high-expressing housekeeping genes do not dominate the PCA variance.
 
-![](../../Figures/Part3/PCA_Clusters.png)
+
+2. To assess sequencing depth across individuals, the total TPM sums per patient were computed.
+The data was visualised using a histogram.
+
+![](../../Figures/Part4/Quality_Control_Sequencing_Depth.png)
+
+3. A PCA scatter plot was generated.
+This projects the patients onto the two dimensions capturing the highest variance (PC1 and PC2).
+
+
 
 
 # 4.3 Cis-Effects: Does Alteration of a Gene Change Its Own Expression?
