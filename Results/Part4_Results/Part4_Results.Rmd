@@ -25,7 +25,6 @@ The complete analysis workflow, including all preprocessing steps, statistical a
 1. A (log2(TPM + 1)) transformation was applied to the expression matrix (TPM values). The pseudo count (+1) was applied in order to avoid log2(0) for unexpressed genes.
 Mathematically, this normalizes highly right-skewed data. Biologically, this ensures that e.g. extremely high-expressing housekeeping genes do not dominate the PCA variance.
 
-
 2. To assess sequencing depth across individuals, the total TPM sums per patient were computed.
 The data was visualised using a histogram.
 
@@ -35,6 +34,10 @@ The data was visualised using a histogram.
 This projects the patients onto the two dimensions capturing the highest variance (PC1 and PC2). The Top 5 Genes explaining the most variance were illustrated as Biplot.
 
 ![](../../Figures/Part4/PCA_Biplot_Top_5_Drivers.png)
+
+4.  In order to link the ID names to actual genes and in order to find out what Pathway they are involved in the 5 main genes were compared to the: Organism Homo sapiens Entrez Gene Database (org.Hs.eg.db).
+Source: https://bioconductor.org/packages/release/data/annotation/html/org.Hs.eg.db.html DOI: 10.18129/B9.bioc.org.Hs.eg.db
+
 
 
 # 4.3 Cis-Effects: Does Alteration of a Gene Change Its Own Expression?
