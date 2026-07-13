@@ -52,7 +52,9 @@ A second Kruskal-Wallis test then confirmed the known biological differences in 
 
 # 5.2 WGCNA - Co-Expression Network Analysis
 
+The heatmap highlights only modules with known pathway annotations. ME2 shows the strongest positive correlations with all four drivers, consistent with a core oncogenic program activated across KRAS‑, TP53‑, SMAD4‑, and CDKN2A‑altered tumors. ME4 shows strong negative correlations with KRAS and TP53, suggesting suppression of epithelial or metabolic pathways. ME10 and ME14 show strong positive associations with KRAS and TP53, reflecting activation of proliferative, stress‑response, or KRAS/MAPK‑related pathways. Overall, the plot reveals a small set of biologically interpretable modules that capture the major downstream effects of PAAD driver mutations.
 
+![](../../Figures/Part5/Module-Driver Relationship.png)
 
 # 5.3 Supervised Integration, Predicting Mutation Status from Expression
 
