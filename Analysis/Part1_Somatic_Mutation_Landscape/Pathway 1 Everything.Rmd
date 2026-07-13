@@ -1,10 +1,228 @@
 ---
 title: "Pathway 1"
+linestretch: 1.1
 output:
-  pdf_document: default
-  html_document: default
+  pdf_document:
+    latex_engine: xelatex
 date: "2026-07-12"
 ---
+
+```{r}
+# Load the workspace generated during the Data Download step
+load("../../PAAD_workspace.RData")
+```
+
+```{r}
+## Transpose gene expression (TPM) so it can later be combined with clinical data
+## (swap rows and columns to obtain the correct format)
+tpm_df <- as.data.frame(t(tpm_matrix))
+
+
+## Mutations (MAF) must be aggregated (if a patient has >1 mutation, combine them)
+library(maftools)
+
+# Convert maf_data into a structured MAF object
+maf <- read.maf(maf_data)
+
+# Aggregate mutation counts per patient
+maf_patient <- getSampleSummary(maf)
+
+# Set patient IDs as rownames
+rownames(maf_patient) <- maf_patient$Tumor_Sample_Barcode
+
+# Remove the ID column (now redundant)
+maf_patient$Tumor_Sample_Barcode <- NULL
+
+
+## Aggregate copy-number segments (CNV) so they can be assigned to individual patients
+## (na.rm = TRUE ignores missing values)
+library(dplyr)
+
+cnv_patient <- cnv_data %>%
+  
+  # Group rows by patient
+  group_by(Sample) %>%
+  
+  # Summarise all CNV features per patient
+  summarise(
+    # Number of CNV segments
+    n_segments = n(),
+    
+    # Average segment length
+    mean_seg_length = mean(End - Start, na.rm = TRUE),
+
+    # Number of amplified segments
+    n_amp = sum(Segment_Mean > 0.2, na.rm = TRUE),
+
+    # Number of deleted segments
+    n_del = sum(Segment_Mean < -0.2, na.rm = TRUE),
+
+    # Number of strongly amplified segments
+    n_high_amp = sum(Segment_Mean > 1, na.rm = TRUE),
+
+    # Number of homozygous deletions
+    n_homdel = sum(Segment_Mean < -1, na.rm = TRUE),
+
+    # Total CNV burden across the genome
+    cnv_burden = sum(abs(Segment_Mean) * (End - Start), na.rm = TRUE)
+  ) %>%
+  as.data.frame()
+
+# Set rownames to patient IDs
+rownames(cnv_patient) <- cnv_patient$Sample
+cnv_patient$Sample <- NULL
+
+
+## Transpose GISTIC data so it can later be combined with clinical data
+gistic_df <- as.data.frame(t(gistic_allbygene))
+
+# GISTIC uses dots instead of hyphens in sample names; replace them for consistency
+rownames(gistic_df) <- gsub("\\.", "-", rownames(gistic_df))
+
+
+## Combine GISTIC patients with CNV patients
+# Remove the first 3 non-patient rows from GISTIC
+gistic_df <- gistic_df[-c(1:3), ]
+
+# Identify shared patients
+common_patients_cnv_gistic <- intersect(
+  rownames(cnv_patient),
+  rownames(gistic_df)
+)
+
+# Reduce both datasets to shared patients
+cnv_patient <- cnv_patient[common_patients_cnv_gistic, ]
+gistic_df   <- gistic_df[common_patients_cnv_gistic, ]
+
+# Combine CNV and GISTIC
+combined_cnv_gistic_df <- cbind(
+  cnv_patient[rownames(gistic_df), ],
+  gistic_df
+)
+
+
+## Match TPM patients and clinical patients
+clin <- as.data.frame(sample_metadata)
+
+# Extract patient names
+patients_tpm <- rownames(tpm_df)
+patients_clin <- rownames(clin)
+
+# Identify shared patients
+common_patients_tpm_clin <- intersect(patients_tpm, patients_clin)
+length(common_patients_tpm_clin)
+
+# Ensure identical patient ordering
+tpm_df <- tpm_df[rownames(clin), ]
+
+
+## Combine TPM and clinical data
+combined_tpm_clin_df <- cbind(clin, tpm_df)
+
+# Store the final patient list
+master_patients <- rownames(combined_tpm_clin_df)
+
+
+## Cleanup for combined CNV + GISTIC
+# Remove patients with any NA values
+combined_cnv_gistic_clean_everything <- combined_cnv_gistic_df[complete.cases(combined_cnv_gistic_df), ]
+
+# Remove patients with >20% missing values
+na_fraction <- rowMeans(is.na(combined_cnv_gistic_df))
+combined_cnv_gistic_clean_20percent <- combined_cnv_gistic_df[na_fraction < 0.2, ]
+
+
+## Cleanup for combined TPM + clinical
+# Identify list columns (complete.cases cannot handle lists)
+list_cols <- sapply(combined_tpm_clin_df, is.list)
+tpm_clin_lists <- combined_tpm_clin_df[, list_cols, drop = FALSE]
+tpm_clin_no_lists <- combined_tpm_clin_df[, !list_cols, drop = FALSE]
+
+# Remove patients with any NA values
+combined_tpm_clin_clean_everything_no_lists <- tpm_clin_no_lists[complete.cases(tpm_clin_no_lists), ]
+
+# Remove patients with >20% missing values
+na_fraction <- rowMeans(is.na(tpm_clin_no_lists))
+combined_tpm_clin_clean_20percent_no_lists <- tpm_clin_no_lists[na_fraction < 0.2, ]
+
+# Add list columns back (matching rownames)
+tpm_clin_lists_clean_everything <- tpm_clin_lists[rownames(combined_tpm_clin_clean_everything_no_lists), , drop = FALSE]
+
+combined_tpm_clin_clean_everything <- cbind(
+  combined_tpm_clin_clean_everything_no_lists,
+  tpm_clin_lists_clean_everything
+)
+
+tpm_clin_lists_clean_20percent <- tpm_clin_lists[rownames(combined_tpm_clin_clean_20percent_no_lists), , drop = FALSE]
+
+combined_tpm_clin_clean_20percent <- cbind(
+  combined_tpm_clin_clean_20percent_no_lists,
+  tpm_clin_lists_clean_20percent
+)
+
+
+## Cleanup for MAF
+# Remove patients with any NA values
+maf_clean_everything <- maf_patient[complete.cases(maf_patient), ]
+
+# Remove patients with >20% missing values
+na_fraction <- rowMeans(is.na(maf_patient))
+maf_clean_20percent <- maf_patient[na_fraction < 0.2, ]
+
+
+## Shorten MAF patient IDs to 12 characters
+library(dplyr)
+
+# Extract patient ID (first 12 characters)
+maf_patient$Patient_ID <- substr(rownames(maf_patient), 1, 12)
+
+# Aggregate multiple aliquots per patient
+maf_patient_agg <- maf_patient %>%
+  group_by(Patient_ID) %>%
+  summarise(
+    across(where(is.numeric), ~ sum(.x, na.rm = TRUE)),
+    across(!where(is.numeric), ~ first(.x))
+  ) %>%
+  as.data.frame()
+
+# Set rownames to patient IDs
+rownames(maf_patient_agg) <- maf_patient_agg$Patient_ID
+maf_patient_agg$Patient_ID <- NULL
+
+
+## Shorten GISTIC IDs to 12 characters
+gistic_df$Patient_ID <- substr(rownames(gistic_df), 1, 12)
+
+# Set new rownames
+rownames(gistic_df) <- gistic_df$Patient_ID
+gistic_df$Patient_ID <- NULL
+
+
+## Identify shared patients between MAF and GISTIC
+common_patients_maf_gistic <- intersect(
+  rownames(maf_patient_agg),
+  rownames(gistic_df)
+)
+
+length(common_patients_maf_gistic)
+
+
+## Reduce both datasets to shared patients
+maf_patient_agg <- maf_patient_agg[common_patients_maf_gistic, ]
+gistic_df       <- gistic_df[common_patients_maf_gistic, ]
+
+
+## Combine MAF and GISTIC
+combined_maf_gistic_df <- cbind(
+  maf_patient_agg[rownames(gistic_df), ],
+  gistic_df
+)
+
+
+## Save workspace
+save.image("PAAD_workspace.RData")
+```
+
 
 ### 1.1.1
 ```{r}
@@ -44,15 +262,13 @@ oncoprint_all_genes <- function(maf_object, top = 30) {
 
 # Generate the oncoprint.
 oncoprint_all_genes(maf)
-
-
-
-### Interpretation: The oncoprint shows that most patients in the cohort carry mutations in the top 30 genes, with 145 out of 173 samples displaying at least one alteration. KRAS and TP53 stand out as the most frequently mutated genes, reflecting their well‑known roles as major cancer drivers. The waterfall pattern highlights the heterogeneity of the cohort, with highly mutated tumors clustering on the left and mutation‑poor samples on the right. The mutation types are dominated by missense events, while frameshift and nonsense mutations appear mainly in tumor suppressor genes. The Ti/Tv plot suggests a mutation spectrum typical of endogenous processes, and the TMB distribution reveals a mix of low‑ and high‑burden tumors across the dataset.
 ```
-
+Interpretation: The oncoprint shows that most patients in the cohort carry mutations in the top 30 genes, with 145 out of 173 samples displaying at least one alteration. KRAS and TP53 stand out as the most frequently mutated genes, reflecting their well‑known roles as major cancer drivers. The waterfall pattern highlights the heterogeneity of the cohort, with highly mutated tumors clustering on the left and mutation‑poor samples on the right. The mutation types are dominated by missense events, while frameshift and nonsense mutations appear mainly in tumor suppressor genes. The Ti/Tv plot suggests a mutation spectrum typical of endogenous processes, and the TMB distribution reveals a mix of low‑ and high‑burden tumors across the dataset.
 
 ### 1.1.2
 ```{r}
+maf_df <- maf_data
+
 my_oncoprint <- function(maf_df, top_n = 30) {
 
   maf_df$Hugo_Symbol <- as.character(maf_df$Hugo_Symbol)
@@ -109,7 +325,7 @@ my_oncoprint <- function(maf_df, top_n = 30) {
   pct_altered <- round(n_altered / n_patients * 100, 1)
   title_text <- paste0("Altered in ", n_altered, " (", pct_altered, "%) of ", n_patients, " Patients")
 
-  ### CORRECT PANEL ORDER
+  ### Panel Order
   layout(matrix(c(
     1, 1,
     2, 3,
@@ -118,7 +334,7 @@ my_oncoprint <- function(maf_df, top_n = 30) {
   heights = c(1.2, 2.5, 6),
   widths  = c(5, 2))
 
-  ### TITLE
+  ### Title
   par(mar = c(0, 0, 3, 0))
   plot.new()
   text(0.5, 0.5, title_text, cex = 2, font = 2)
@@ -132,7 +348,7 @@ my_oncoprint <- function(maf_df, top_n = 30) {
   axis(2, las=1)
   for (i in seq_along(tmb)) rect(i-1, 0, i, tmb[i], col="#4C9BE8", border=NA)
 
-  ### LEGEND
+  ### Legend
   par(mar = c(2, 2, 2, 2), xpd = TRUE)
   plot.new()
   legend("center",
@@ -142,7 +358,7 @@ my_oncoprint <- function(maf_df, top_n = 30) {
          ncol = 1,
          bty = "n")
 
-  ### ONCOPRINT
+  ### Oncoprint
   par(mar = c(6, 12, 3, 2))   # bigger left margin
   plot(1, type="n",
        xlim=c(0, ncol(mat)),
@@ -159,7 +375,7 @@ my_oncoprint <- function(maf_df, top_n = 30) {
   mtext("Genes", side=2, line=8, cex=1.2)
   mtext("Patients", side=1, line=3)
 
-  ### GENE % MUTATED
+  ### Gene % Mutated
   par(mar = c(6, 4, 3, 2))
   plot(1, type="n",
        xlim=c(0, max(gene_pct)),
@@ -175,13 +391,11 @@ my_oncoprint <- function(maf_df, top_n = 30) {
 
 pdf("oncoprint.pdf", width = 18, height = 12)   # big canvas
 
-my_oncoprint(df, top_n = 30)
+my_oncoprint(maf_df, top_n = 30)
 
 dev.off()
-
-### Interpretation: The oncoprint shows that KRAS and TP53 are the most frequently mutated genes, clearly dominating the mutation landscape of the cohort. The waterfall sorting reveals strong heterogeneity among patients, with some tumors carrying many mutations while others show only a few. Missense mutations are the most common, while multi-hit events indicate repeated targeting of specific genes. The TMB panel highlights substantial variation in mutation burden, suggesting different biological backgrounds or repair deficiencies across samples.
 ```
-
+Interpretation: The oncoprint shows that KRAS and TP53 are the most frequently mutated genes, clearly dominating the mutation landscape of the cohort. The waterfall sorting reveals strong heterogeneity among patients, with some tumors carrying many mutations while others show only a few. Missense mutations are the most common, while multi-hit events indicate repeated targeting of specific genes. The TMB panel highlights substantial variation in mutation burden, suggesting different biological backgrounds or repair deficiencies across samples.
 
 ### 1.2
 ```{r}
@@ -262,10 +476,8 @@ ggplot(recurrent_only, aes(
     axis.title = element_text(size = 14),
     axis.text = element_text(size = 12)
   )
-
-### Interpretation: The barplot shows that KRAS and TP53 are the most recurrently mutated genes in the PAAD cohort, followed by SMAD4, CDKN2A, and TTN. These genes are well‑known drivers in pancreatic cancer and their high mutation frequencies indicate strong selective pressure during tumor development. The clear ranking helps distinguish biologically meaningful recurrent genes from less frequently mutated ones. Overall, the plot provides a concise overview of which genes are consistently altered across patients and therefore likely central to disease progression.
 ```
-
+Interpretation: The barplot shows that KRAS and TP53 are the most recurrently mutated genes in the PAAD cohort, followed by SMAD4, CDKN2A, and TTN. These genes are well‑known drivers in pancreatic cancer and their high mutation frequencies indicate strong selective pressure during tumor development. The clear ranking helps distinguish biologically meaningful recurrent genes from less frequently mutated ones. Overall, the plot provides a concise overview of which genes are consistently altered across patients and therefore likely central to disease progression.
 
 ### 1.3
 ```{r}
@@ -306,15 +518,8 @@ ggplot(cohort_consequence, aes(
     y = "Number of Mutations"
   ) +
   theme_minimal(base_size = 14)
-
-
-### Interpretation
-# Missense mutations dominate the cohort, far exceeding all other mutation types.
-# Truncating mutations (nonsense, frameshift, splice) appear at lower but still relevant frequencies.
-# This distribution reflects typical SNV-driven mutational processes in PAAD.
-# Overall, the plot shows a mutation landscape strongly shaped by missense events.
 ```
-
+Interpretation: Missense mutations dominate the cohort, far exceeding all other mutation types. Truncating mutations (nonsense, frameshift, splice) appear at lower but still relevant frequencies. This distribution reflects typical SNV-driven mutational processes in PAAD. Overall, the plot shows a mutation landscape strongly shaped by missense events.
 
 ```{r}
 ### Stacked bar chart per patient
@@ -336,14 +541,8 @@ ggplot(per_patient_consequence, aes(
   ) +
   theme_minimal(base_size = 12) +
   theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
-
-### Interpretation
-# One patient shows an extreme hypermutator phenotype, dominated by missense mutations.
-# Most other patients carry relatively few mutations across consequence classes.
-# The plot highlights strong inter-patient heterogeneity in mutational burden.
-# This variability suggests distinct biological backgrounds or repair deficiencies.
 ```
-
+Interpretation: One patient shows an extreme hypermutator phenotype, dominated by missense mutations. Most other patients carry relatively few mutations across consequence classes. The plot highlights strong inter-patient heterogeneity in mutational burden. This variability suggests distinct biological backgrounds or repair deficiencies.
 
 ```{r}
 ### Hypermutator-excluded stacked bar chart
@@ -371,14 +570,8 @@ ggplot(per_patient_consequence_filtered, aes(
   ) +
   theme_minimal(base_size = 12) +
   theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
-
-
-### Interpretation
-# Removing the hypermutator reveals the typical mutation burden distribution across patients.
-# Missense mutations remain the most common consequence type.
-# The cohort shows moderate variability but no extreme outliers.
-# This filtered view better represents the majority of PAAD tumors.
 ```
+Interpretation: Removing the hypermutator reveals the typical mutation burden distribution across patients. Missense mutations remain the most common consequence type. The cohort shows moderate variability but no extreme outliers. This filtered view better represents the majority of PAAD tumors.
 
 
 ```{r}
@@ -408,14 +601,8 @@ ggplot(snv_indel, aes(
   ) +
   theme_minimal(base_size = 14) +
   scale_fill_manual(values = c("SNV" = "blue", "Indel" = "red", "Other" = "grey"))
-
-
-### Interpretation
-# SNVs vastly outnumber indels in the PAAD cohort.
-# This imbalance is typical for solid tumors dominated by point mutations.
-# Indels represent a smaller but biologically relevant subset.
-# The plot clearly shows the SNV-driven nature of PAAD mutagenesis.
 ```
+Interpretation: SNVs vastly outnumber indels in the PAAD cohort. This imbalance is typical for solid tumors dominated by point mutations. Indels represent a smaller but biologically relevant subset. The plot clearly shows the SNV-driven nature of PAAD mutagenesis.
 
 
 ```{r}
@@ -452,14 +639,8 @@ ggplot(indel_class, aes(
     "In-frame" = "green",
     "Other" = "grey"
   ))
-
-
-### Interpretation
-# Frameshift indels are far more common than in-frame indels.
-# This suggests strong disruption of coding sequences in PAAD tumors.
-# In-frame indels occur less frequently and likely have milder functional effects.
-# The plot highlights the dominance of frameshift events among indels.
 ```
+Interpretation: Frameshift indels are far more common than in-frame indels. This suggests strong disruption of coding sequences in PAAD tumors. In-frame indels occur less frequently and likely have milder functional effects. The plot highlights the dominance of frameshift events among indels.
 
 
 ### 1.4
@@ -484,12 +665,8 @@ ggplot(tmb_df, aes(x = TMB)) +
     y = "Number of Patients"
   ) +
   theme_minimal(base_size = 14)
-
-# Interpretation:
-# Most PAAD patients show very low TMB values clustered around 0–1 mut/Mb.
-# Only one patient displays an extremely high TMB, representing a hypermutator phenotype.
-# This confirms that PAAD is a low-mutation cancer type with rare hypermutated cases.
 ```
+Interpretation: Most PAAD patients show very low TMB values clustered around 0–1 mut/Mb. Only one patient displays an extremely high TMB, representing a hypermutator phenotype. This confirms that PAAD is a low-mutation cancer type with rare hypermutated cases.
 
 
 ```{r}
@@ -530,13 +707,8 @@ ggplot(tmb_df_filtered, aes(x = TMB)) +
     y = "Number of Patients"
   ) +
   theme_minimal(base_size = 14)
-
-# Interpretation:
-# After removing hypermutators, the TMB distribution becomes tightly concentrated around 0.5–1 mut/Mb.
-# This confirms that the cohort is uniformly low-mutated and that the extreme value was an outlier.
-# The filtered distribution reflects the typical mutational landscape of PAAD.
 ```
-
+Interpretation: After removing hypermutators, the TMB distribution becomes tightly concentrated around 0.5–1 mut/Mb. This confirms that the cohort is uniformly low-mutated and that the extreme value was an outlier. The filtered distribution reflects the typical mutational landscape of PAAD.
 
 ### 1.5
 ```{r}
@@ -653,14 +825,8 @@ Heatmap(
   column_title = "COSMIC SBS Signature Exposures",
   row_title = "Patients"
 )
-
-# Interpretation:
-# Cluster 1 shows high exposure to SBS4, SBS13, and SBS2, associated with smoking-related mutagenesis and APOBEC activity.
-# Cluster 2 is enriched for SBS20, indicating mismatch-repair deficiency.
-# Cluster 3 shows strong contributions from SBS1, SBS6, and SBS15, reflecting spontaneous deamination.
-# Overall, the heatmap reveals three biologically distinct mutational processes shaping PAAD tumors.
 ```
-
+Interpretation: Cluster 1 shows high exposure to SBS4, SBS13, and SBS2, associated with smoking-related mutagenesis and APOBEC activity. Cluster 2 is enriched for SBS20, indicating mismatch-repair deficiency. Cluster 3 shows strong contributions from SBS1, SBS6, and SBS15, reflecting spontaneous deamination. Overall, the heatmap reveals three biologically distinct mutational processes shaping PAAD tumors.
 
 ### 1.6
 ```{r}
@@ -820,10 +986,8 @@ coocc_top30_final <- coocc_top30_sig[order(coocc_top30_sig$FDR), ]
 
 # Print the result
 print(coocc_top30_final)
-
-# Interpretation: KRAS and TP53 show a highly significant co‑occurrence, indicating that tumors harboring KRAS mutations are much more likely to also carry TP53 mutations. This strong association reflects the typical mutational trajectory of PAAD, where KRAS acts as an initiating driver and TP53 loss frequently follows during tumor progression.
 ```
-
+Interpretation: KRAS and TP53 show a highly significant co‑occurrence, indicating that tumors harboring KRAS mutations are much more likely to also carry TP53 mutations. This strong association reflects the typical mutational trajectory of PAAD, where KRAS acts as an initiating driver and TP53 loss frequently follows during tumor progression.
 
 ### 1.7
 ```{r}
@@ -956,9 +1120,8 @@ Heatmap(
     labels = c("No", "Yes")
   )
 )
-
-### Interpretation: The heatmap shows that several cancer‑related pathways are frequently altered across patients, with the highest rates observed in broad oncogenic programs such as Pathways in cancer, MAPK signaling, and PI3K‑Akt signaling. More specific pathways, including Pancreatic cancer, Apoptosis, and Proteoglycans in cancer, also show recurrent alterations, indicating shared molecular disruptions across tumors. In contrast, infection‑related pathways (e.g., HPV infection, HTLV‑1 infection) appear altered mainly because they contain genes commonly mutated in cancer, not because of true viral involvement. Overall, the pattern reflects widespread activation of canonical cancer pathways in PAAD.
 ```
+Interpretation: The heatmap shows that several cancer‑related pathways are frequently altered across patients, with the highest rates observed in broad oncogenic programs such as Pathways in cancer, MAPK signaling, and PI3K‑Akt signaling. More specific pathways, including Pancreatic cancer, Apoptosis, and Proteoglycans in cancer, also show recurrent alterations, indicating shared molecular disruptions across tumors. In contrast, infection‑related pathways (e.g., HPV infection, HTLV‑1 infection) appear altered mainly because they contain genes commonly mutated in cancer, not because of true viral involvement. Overall, the pattern reflects widespread activation of canonical cancer pathways in PAAD.
 
 ## Barplot of most mutated pathways
 ```{r}

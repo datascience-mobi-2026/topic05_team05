@@ -123,6 +123,17 @@ library(survival)
 **Part 1:**  
 For further analysis in this part the following libraries and packages were used:
 
+```{r}
+# library(maftools)                     # MAF mutation analysis
+# library(dplyr)                        # tidy data manipulation
+# library(tidyr)                        # tidy data reshaping
+# library(MutationalPatterns)           # mutational signature analysis
+# library(BSgenome.Hsapiens.UCSC.hg38)  # human hg38 reference genome
+# library(ComplexHeatmap)               # customizable heatmaps
+# library(KEGGREST)                     # KEGG pathway queries
+# library(grid)                         # graphics layout tools
+```
+
 **Part 2:**  
 For further analysis in this part no new libraries or packages were introduced.
 
@@ -158,11 +169,14 @@ library(ggplot2)
 library(ggpubr)
 library(factoextra)
 library(survminer)
+library(ComplexHeatmap)
+library(grid)
 
 # Statistics & Bio-Analysis
 library(survival)
 library(fgsea)
 library(msigdbr)
+library(UpSetR)
 
 # Gene Annotation: In order to link Gene IDs to human-readable gene symbols and names for biological interpretation
 library(org.Hs.eg.db)
@@ -172,6 +186,15 @@ library(org.Hs.eg.db)
 For further analysis in this part the following libraries and packages were used:
 
 ```{r}
+# packages for 5.2:
+if (!require("WGCNA")) install.packages("WGCNA")
+library(clusterProfiler)
+library(msigdbr)
+library(dplyr)
+library(tibble)
+library(RColorBrewer)
+library(org.Hs.eg.db)
+
 # packages for 5.3:
 if (!require("glmnet")) install.packages("glmnet") #builds predictive models and performs automated feature selection using lasso or elastic-net regularization
 

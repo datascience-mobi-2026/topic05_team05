@@ -1,0 +1,1288 @@
+---
+title: "Pathway 1"
+linestretch: 1.1
+output:
+  pdf_document:
+    latex_engine: xelatex
+date: "2026-07-12"
+---
+
+```{r}
+# Load the workspace generated during the Data Download step
+load("../../PAAD_workspace.RData")
+```
+
+```{r}
+## Transpose gene expression (TPM) so it can later be combined with clinical data
+## (swap rows and columns to obtain the correct format)
+tpm_df <- as.data.frame(t(tpm_matrix))
+
+
+## Mutations (MAF) must be aggregated (if a patient has >1 mutation, combine them)
+library(maftools)
+
+# Convert maf_data into a structured MAF object
+maf <- read.maf(maf_data)
+
+# Aggregate mutation counts per patient
+maf_patient <- getSampleSummary(maf)
+
+# Set patient IDs as rownames
+rownames(maf_patient) <- maf_patient$Tumor_Sample_Barcode
+
+# Remove the ID column (now redundant)
+maf_patient$Tumor_Sample_Barcode <- NULL
+
+
+## Aggregate copy-number segments (CNV) so they can be assigned to individual patients
+## (na.rm = TRUE ignores missing values)
+library(dplyr)
+
+cnv_patient <- cnv_data %>%
+  
+  # Group rows by patient
+  group_by(Sample) %>%
+  
+  # Summarise all CNV features per patient
+  summarise(
+    # Number of CNV segments
+    n_segments = n(),
+    
+    # Average segment length
+    mean_seg_length = mean(End - Start, na.rm = TRUE),
+
+    # Number of amplified segments
+    n_amp = sum(Segment_Mean > 0.2, na.rm = TRUE),
+
+    # Number of deleted segments
+    n_del = sum(Segment_Mean < -0.2, na.rm = TRUE),
+
+    # Number of strongly amplified segments
+    n_high_amp = sum(Segment_Mean > 1, na.rm = TRUE),
+
+    # Number of homozygous deletions
+    n_homdel = sum(Segment_Mean < -1, na.rm = TRUE),
+
+    # Total CNV burden across the genome
+    cnv_burden = sum(abs(Segment_Mean) * (End - Start), na.rm = TRUE)
+  ) %>%
+  as.data.frame()
+
+# Set rownames to patient IDs
+rownames(cnv_patient) <- cnv_patient$Sample
+cnv_patient$Sample <- NULL
+
+
+## Transpose GISTIC data so it can later be combined with clinical data
+gistic_df <- as.data.frame(t(gistic_allbygene))
+
+# GISTIC uses dots instead of hyphens in sample names; replace them for consistency
+rownames(gistic_df) <- gsub("\\.", "-", rownames(gistic_df))
+
+
+## Combine GISTIC patients with CNV patients
+# Remove the first 3 non-patient rows from GISTIC
+gistic_df <- gistic_df[-c(1:3), ]
+
+# Identify shared patients
+common_patients_cnv_gistic <- intersect(
+  rownames(cnv_patient),
+  rownames(gistic_df)
+)
+
+# Reduce both datasets to shared patients
+cnv_patient <- cnv_patient[common_patients_cnv_gistic, ]
+gistic_df   <- gistic_df[common_patients_cnv_gistic, ]
+
+# Combine CNV and GISTIC
+combined_cnv_gistic_df <- cbind(
+  cnv_patient[rownames(gistic_df), ],
+  gistic_df
+)
+
+
+## Match TPM patients and clinical patients
+clin <- as.data.frame(sample_metadata)
+
+# Extract patient names
+patients_tpm <- rownames(tpm_df)
+patients_clin <- rownames(clin)
+
+# Identify shared patients
+common_patients_tpm_clin <- intersect(patients_tpm, patients_clin)
+length(common_patients_tpm_clin)
+
+# Ensure identical patient ordering
+tpm_df <- tpm_df[rownames(clin), ]
+
+
+## Combine TPM and clinical data
+combined_tpm_clin_df <- cbind(clin, tpm_df)
+
+# Store the final patient list
+master_patients <- rownames(combined_tpm_clin_df)
+
+
+## Cleanup for combined CNV + GISTIC
+# Remove patients with any NA values
+combined_cnv_gistic_clean_everything <- combined_cnv_gistic_df[complete.cases(combined_cnv_gistic_df), ]
+
+# Remove patients with >20% missing values
+na_fraction <- rowMeans(is.na(combined_cnv_gistic_df))
+combined_cnv_gistic_clean_20percent <- combined_cnv_gistic_df[na_fraction < 0.2, ]
+
+
+## Cleanup for combined TPM + clinical
+# Identify list columns (complete.cases cannot handle lists)
+list_cols <- sapply(combined_tpm_clin_df, is.list)
+tpm_clin_lists <- combined_tpm_clin_df[, list_cols, drop = FALSE]
+tpm_clin_no_lists <- combined_tpm_clin_df[, !list_cols, drop = FALSE]
+
+# Remove patients with any NA values
+combined_tpm_clin_clean_everything_no_lists <- tpm_clin_no_lists[complete.cases(tpm_clin_no_lists), ]
+
+# Remove patients with >20% missing values
+na_fraction <- rowMeans(is.na(tpm_clin_no_lists))
+combined_tpm_clin_clean_20percent_no_lists <- tpm_clin_no_lists[na_fraction < 0.2, ]
+
+# Add list columns back (matching rownames)
+tpm_clin_lists_clean_everything <- tpm_clin_lists[rownames(combined_tpm_clin_clean_everything_no_lists), , drop = FALSE]
+
+combined_tpm_clin_clean_everything <- cbind(
+  combined_tpm_clin_clean_everything_no_lists,
+  tpm_clin_lists_clean_everything
+)
+
+tpm_clin_lists_clean_20percent <- tpm_clin_lists[rownames(combined_tpm_clin_clean_20percent_no_lists), , drop = FALSE]
+
+combined_tpm_clin_clean_20percent <- cbind(
+  combined_tpm_clin_clean_20percent_no_lists,
+  tpm_clin_lists_clean_20percent
+)
+
+
+## Cleanup for MAF
+# Remove patients with any NA values
+maf_clean_everything <- maf_patient[complete.cases(maf_patient), ]
+
+# Remove patients with >20% missing values
+na_fraction <- rowMeans(is.na(maf_patient))
+maf_clean_20percent <- maf_patient[na_fraction < 0.2, ]
+
+
+## Shorten MAF patient IDs to 12 characters
+library(dplyr)
+
+# Extract patient ID (first 12 characters)
+maf_patient$Patient_ID <- substr(rownames(maf_patient), 1, 12)
+
+# Aggregate multiple aliquots per patient
+maf_patient_agg <- maf_patient %>%
+  group_by(Patient_ID) %>%
+  summarise(
+    across(where(is.numeric), ~ sum(.x, na.rm = TRUE)),
+    across(!where(is.numeric), ~ first(.x))
+  ) %>%
+  as.data.frame()
+
+# Set rownames to patient IDs
+rownames(maf_patient_agg) <- maf_patient_agg$Patient_ID
+maf_patient_agg$Patient_ID <- NULL
+
+
+## Shorten GISTIC IDs to 12 characters
+gistic_df$Patient_ID <- substr(rownames(gistic_df), 1, 12)
+
+# Set new rownames
+rownames(gistic_df) <- gistic_df$Patient_ID
+gistic_df$Patient_ID <- NULL
+
+
+## Identify shared patients between MAF and GISTIC
+common_patients_maf_gistic <- intersect(
+  rownames(maf_patient_agg),
+  rownames(gistic_df)
+)
+
+length(common_patients_maf_gistic)
+
+
+## Reduce both datasets to shared patients
+maf_patient_agg <- maf_patient_agg[common_patients_maf_gistic, ]
+gistic_df       <- gistic_df[common_patients_maf_gistic, ]
+
+
+## Combine MAF and GISTIC
+combined_maf_gistic_df <- cbind(
+  maf_patient_agg[rownames(gistic_df), ],
+  gistic_df
+)
+
+
+## Save workspace
+save.image("PAAD_workspace.RData")
+```
+
+
+### 1.1.1
+```{r}
+library(maftools)
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(MutationalPatterns)
+library(BSgenome.Hsapiens.UCSC.hg38)
+library(ComplexHeatmap)
+library(KEGGREST)
+library(survival)
+library(grid)
+
+# Read the MAF file and convert it into a structured MAF object.
+maf <- read.maf(maf_data)
+
+# Function that generates an oncoprint for the top mutated genes.
+oncoprint_all_genes <- function(maf_object, top = 30) {
+  
+  # Create a gene-level mutation summary.
+  gene_summary <- maftools::getGeneSummary(maf_object)
+  
+  # Select the top mutated genes.
+  top_genes <- head(gene_summary$Hugo_Symbol, top)
+  
+  # Draw the oncoplot using the selected genes.
+  maftools::oncoplot(
+    maf = maf_object,
+    genes = top_genes,
+    removeNonMutated = TRUE,
+    sortByAnnotation = TRUE,
+    draw_titv = TRUE,
+    showTumorSampleBarcodes = FALSE
+  )
+}
+
+# Generate the oncoprint.
+oncoprint_all_genes(maf)
+```
+Interpretation: The oncoprint shows that most patients in the cohort carry mutations in the top 30 genes, with 145 out of 173 samples displaying at least one alteration. KRAS and TP53 stand out as the most frequently mutated genes, reflecting their well‑known roles as major cancer drivers. The waterfall pattern highlights the heterogeneity of the cohort, with highly mutated tumors clustering on the left and mutation‑poor samples on the right. The mutation types are dominated by missense events, while frameshift and nonsense mutations appear mainly in tumor suppressor genes. The Ti/Tv plot suggests a mutation spectrum typical of endogenous processes, and the TMB distribution reveals a mix of low‑ and high‑burden tumors across the dataset.
+
+### 1.1.2
+```{r}
+maf_df <- maf_data
+
+my_oncoprint <- function(maf_df, top_n = 30) {
+
+  maf_df$Hugo_Symbol <- as.character(maf_df$Hugo_Symbol)
+  maf_df$Tumor_Sample_Barcode <- as.character(maf_df$Tumor_Sample_Barcode)
+  maf_df$Variant_Classification <- as.character(maf_df$Variant_Classification)
+
+  mutation_colors <- c(
+    "Missense_Mutation" = "blue",
+    "Nonsense_Mutation" = "red",
+    "Frame_Shift_Del"   = "yellow",
+    "Frame_Shift_Ins"   = "green",
+    "In_Frame_Del"      = "purple",
+    "In_Frame_Ins"      = "orange",
+    "Splice_Site"       = "brown",
+    "Multi_Hit"         = "black"
+  )
+
+  gene_counts <- table(maf_df$Hugo_Symbol)
+  top_genes <- names(sort(gene_counts, decreasing = TRUE))[1:top_n]
+  samples <- unique(maf_df$Tumor_Sample_Barcode)
+
+  mat <- matrix(NA, nrow = length(top_genes), ncol = length(samples))
+  rownames(mat) <- top_genes
+  colnames(mat) <- samples
+
+  for (i in seq_len(nrow(maf_df))) {
+    gene <- maf_df$Hugo_Symbol[i]
+    sample <- maf_df$Tumor_Sample_Barcode[i]
+    mut <- maf_df$Variant_Classification[i]
+
+    if (gene %in% rownames(mat) && sample %in% colnames(mat)) {
+      mat[gene, sample] <- if (!is.na(mat[gene, sample])) "Multi_Hit" else mut
+    }
+  }
+
+  gene_patient_counts <- rowSums(!is.na(mat))
+  mat <- mat[names(sort(gene_patient_counts, decreasing = TRUE)), ]
+  mat <- mat[nrow(mat):1, ]
+
+  sample_order <- colnames(mat)
+  for (g in rownames(mat)) {
+    mutated <- !is.na(mat[g, sample_order])
+    sample_order <- c(sample_order[mutated], sample_order[!mutated])
+  }
+  mat <- mat[, sample_order]
+
+  tmb_df <- maf_df %>% count(Tumor_Sample_Barcode)
+  tmb <- tmb_df$n[match(sample_order, tmb_df$Tumor_Sample_Barcode)]
+
+  gene_pct <- rowSums(!is.na(mat)) / ncol(mat) * 100
+
+  n_patients <- length(unique(maf_df$Tumor_Sample_Barcode))
+  n_altered <- sum(colSums(!is.na(mat)) > 0)
+  pct_altered <- round(n_altered / n_patients * 100, 1)
+  title_text <- paste0("Altered in ", n_altered, " (", pct_altered, "%) of ", n_patients, " Patients")
+
+  ### Panel Order
+  layout(matrix(c(
+    1, 1,
+    2, 3,
+    4, 5
+  ), nrow = 3, byrow = TRUE),
+  heights = c(1.2, 2.5, 6),
+  widths  = c(5, 2))
+
+  ### Title
+  par(mar = c(0, 0, 3, 0))
+  plot.new()
+  text(0.5, 0.5, title_text, cex = 2, font = 2)
+
+  ### TMB
+  par(mar = c(4, 8, 3, 2))
+  plot(1, type="n",
+       xlim=c(0, length(tmb)),
+       ylim=c(0, max(tmb) * 1.05),
+       xlab="", ylab="TMB", xaxt="n", yaxt="n")
+  axis(2, las=1)
+  for (i in seq_along(tmb)) rect(i-1, 0, i, tmb[i], col="#4C9BE8", border=NA)
+
+  ### Legend
+  par(mar = c(2, 2, 2, 2), xpd = TRUE)
+  plot.new()
+  legend("center",
+         legend = names(mutation_colors),
+         fill = mutation_colors,
+         cex = 0.7,
+         ncol = 1,
+         bty = "n")
+
+  ### Oncoprint
+  par(mar = c(6, 12, 3, 2))   # bigger left margin
+  plot(1, type="n",
+       xlim=c(0, ncol(mat)),
+       ylim=c(0, nrow(mat)),
+       xaxt="n", yaxt="n", xlab="", ylab="")
+  for (r in seq_len(nrow(mat))) {
+    for (c in seq_len(ncol(mat))) {
+      mut <- mat[r,c]
+      col <- if (!is.na(mut)) mutation_colors[mut] else "white"
+      rect(c-1, r-1, c, r, col=col, border="grey90")
+    }
+  }
+  axis(2, at=seq_len(nrow(mat))-0.5, labels=rownames(mat), las=2)
+  mtext("Genes", side=2, line=8, cex=1.2)
+  mtext("Patients", side=1, line=3)
+
+  ### Gene % Mutated
+  par(mar = c(6, 4, 3, 2))
+  plot(1, type="n",
+       xlim=c(0, max(gene_pct)),
+       ylim=c(0, nrow(mat)),
+       xlab="% patients mutated", ylab="", xaxt="n", yaxt="n")
+  axis(1, las=1)
+  axis(2, at=seq_len(nrow(mat))-0.5, labels=rownames(mat), las=2)
+  for (i in seq_len(nrow(mat))) rect(0, i-1, gene_pct[i], i, col="#E89B4C", border=NA)
+  mtext("% patients mutated", side=3, line=1, cex=1)
+}
+
+### Render Oncoprint into a PDF (no margin errors)
+
+pdf("oncoprint.pdf", width = 18, height = 12)   # big canvas
+
+my_oncoprint(maf_df, top_n = 30)
+
+dev.off()
+```
+Interpretation: The oncoprint shows that KRAS and TP53 are the most frequently mutated genes, clearly dominating the mutation landscape of the cohort. The waterfall sorting reveals strong heterogeneity among patients, with some tumors carrying many mutations while others show only a few. Missense mutations are the most common, while multi-hit events indicate repeated targeting of specific genes. The TMB panel highlights substantial variation in mutation burden, suggesting different biological backgrounds or repair deficiencies across samples.
+
+### 1.2
+```{r}
+# Extract MAF data
+df <- maf@data   # Uses the mutation-level table inside the MAF object
+
+# Count how many patients carry a mutation in each gene
+gene_counts <- df %>%
+  distinct(Tumor_Sample_Barcode, Hugo_Symbol) %>%   # ensures one count per patient per gene
+  group_by(Hugo_Symbol) %>%
+  summarise(n_patients_mutated = n(), .groups = "drop")
+
+# Total number of patients
+total_patients <- length(unique(df$Tumor_Sample_Barcode))
+
+# Compute mutation frequency in %
+gene_counts$frequency_percent <- (gene_counts$n_patients_mutated / total_patients) * 100
+
+# Classify genes as recurrent (>10% mutated patients)
+gene_counts$recurrent_status <- ifelse(
+  gene_counts$frequency_percent > 10,
+  "recurrent",
+  "not recurrent"
+)
+
+# Sort genes by mutation frequency
+gene_counts_sorted <- gene_counts %>%
+  arrange(desc(frequency_percent))
+
+### Mutation types per gene
+
+# Define mutation classes
+lof_mutations <- c("Nonsense_Mutation", "Frame_Shift_Del", "Frame_Shift_Ins", "Splice_Site")
+missense_mutations <- c("Missense_Mutation")
+
+# Count mutation types per gene (unique patients only)
+gene_mutation_types <- df %>%
+  distinct(Tumor_Sample_Barcode, Hugo_Symbol, Variant_Classification) %>%
+  mutate(mut_class = case_when(
+    Variant_Classification %in% missense_mutations ~ "missense",
+    Variant_Classification %in% lof_mutations ~ "truncating",
+    TRUE ~ "other"
+  )) %>%
+  group_by(Hugo_Symbol, mut_class) %>%
+  summarise(n_patients = n(), .groups = "drop") %>%
+  pivot_wider(
+    names_from = mut_class,
+    values_from = n_patients,
+    values_fill = 0
+  )
+
+# Combine mutation-type profile with frequency table
+gene_profile <- gene_counts_sorted %>%
+  left_join(gene_mutation_types, by = "Hugo_Symbol") %>%
+  arrange(desc(frequency_percent))
+
+### Barplot of recurrently mutated genes
+
+# Select recurrent genes only
+recurrent_only <- gene_counts_sorted %>%
+  filter(recurrent_status == "recurrent")
+
+# Plot
+ggplot(recurrent_only, aes(
+  x = reorder(Hugo_Symbol, frequency_percent),
+  y = frequency_percent
+)) +
+  geom_bar(stat = "identity", fill = "#d73027") +
+  coord_flip() +
+  labs(
+    title = "Recurrently Mutated Genes",
+    x = "Gene",
+    y = "Mutation Frequency (%)"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    axis.title = element_text(size = 14),
+    axis.text = element_text(size = 12)
+  )
+```
+Interpretation: The barplot shows that KRAS and TP53 are the most recurrently mutated genes in the PAAD cohort, followed by SMAD4, CDKN2A, and TTN. These genes are well‑known drivers in pancreatic cancer and their high mutation frequencies indicate strong selective pressure during tumor development. The clear ranking helps distinguish biologically meaningful recurrent genes from less frequently mutated ones. Overall, the plot provides a concise overview of which genes are consistently altered across patients and therefore likely central to disease progression.
+
+### 1.3
+```{r}
+df <- maf@data
+
+
+### Cohort-wide mutation consequence breakdown
+
+df_cons <- df %>%
+  mutate(Variant_Classification = factor(
+    Variant_Classification,
+    levels = c(
+      "Missense_Mutation",
+      "Nonsense_Mutation",
+      "Splice_Site",
+      "Frame_Shift_Ins",
+      "Frame_Shift_Del",
+      "In_Frame_Ins",
+      "In_Frame_Del",
+      "Silent"
+    )
+  )) %>%
+  filter(!is.na(Variant_Classification))
+
+cohort_consequence <- df_cons %>%
+  count(Variant_Classification, name = "n_mutations") %>%
+  mutate(freq = n_mutations / sum(n_mutations) * 100)
+
+ggplot(cohort_consequence, aes(
+  x = Variant_Classification,
+  y = n_mutations
+)) +
+  geom_bar(stat = "identity", fill = "blue") +
+  coord_flip() +
+  labs(
+    title = "Cohort-wide Mutation Consequence Breakdown (PAAD)",
+    x = "Variant Classification",
+    y = "Number of Mutations"
+  ) +
+  theme_minimal(base_size = 14)
+```
+Interpretation: Missense mutations dominate the cohort, far exceeding all other mutation types. Truncating mutations (nonsense, frameshift, splice) appear at lower but still relevant frequencies. This distribution reflects typical SNV-driven mutational processes in PAAD. Overall, the plot shows a mutation landscape strongly shaped by missense events.
+
+```{r}
+### Stacked bar chart per patient
+
+per_patient_consequence <- df_cons %>%
+  count(Tumor_Sample_Barcode, Variant_Classification, name = "n_mutations")
+
+ggplot(per_patient_consequence, aes(
+  x = Tumor_Sample_Barcode,
+  y = n_mutations,
+  fill = Variant_Classification
+)) +
+  geom_bar(stat = "identity") +
+  labs(
+    title = "Mutation Consequence Breakdown per Patient",
+    x = "Patient",
+    y = "Number of Mutations",
+    fill = "Consequence"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
+```
+Interpretation: One patient shows an extreme hypermutator phenotype, dominated by missense mutations. Most other patients carry relatively few mutations across consequence classes. The plot highlights strong inter-patient heterogeneity in mutational burden. This variability suggests distinct biological backgrounds or repair deficiencies.
+
+```{r}
+### Hypermutator-excluded stacked bar chart
+
+hypermutator_id <- per_patient_consequence %>%
+  group_by(Tumor_Sample_Barcode) %>%
+  summarise(total_mut = sum(n_mutations)) %>%
+  filter(total_mut > 10000) %>%
+  pull(Tumor_Sample_Barcode)
+
+per_patient_consequence_filtered <- per_patient_consequence %>%
+  filter(!Tumor_Sample_Barcode %in% hypermutator_id)
+
+ggplot(per_patient_consequence_filtered, aes(
+  x = Tumor_Sample_Barcode,
+  y = n_mutations,
+  fill = Variant_Classification
+)) +
+  geom_bar(stat = "identity") +
+  labs(
+    title = "Mutation Consequence Breakdown per Patient (Hypermutator Excluded)",
+    x = "Patient",
+    y = "Number of Mutations",
+    fill = "Consequence"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
+```
+Interpretation: Removing the hypermutator reveals the typical mutation burden distribution across patients. Missense mutations remain the most common consequence type. The cohort shows moderate variability but no extreme outliers. This filtered view better represents the majority of PAAD tumors.
+
+
+```{r}
+### SNVs vs Indels
+
+snv_indel <- df %>%
+  mutate(
+    SNV_Indel = case_when(
+      Variant_Type == "SNP" ~ "SNV",
+      Variant_Type %in% c("INS", "DEL") ~ "Indel",
+      TRUE ~ "Other"
+    )
+  ) %>%
+  count(SNV_Indel, name = "n_mutations") %>%
+  mutate(freq = n_mutations / sum(n_mutations) * 100)
+
+ggplot(snv_indel, aes(
+  x = SNV_Indel,
+  y = n_mutations,
+  fill = SNV_Indel
+)) +
+  geom_bar(stat = "identity") +
+  labs(
+    title = "SNVs vs Indels in PAAD",
+    x = "Mutation Type",
+    y = "Number of Mutations"
+  ) +
+  theme_minimal(base_size = 14) +
+  scale_fill_manual(values = c("SNV" = "blue", "Indel" = "red", "Other" = "grey"))
+```
+Interpretation: SNVs vastly outnumber indels in the PAAD cohort. This imbalance is typical for solid tumors dominated by point mutations. Indels represent a smaller but biologically relevant subset. The plot clearly shows the SNV-driven nature of PAAD mutagenesis.
+
+
+```{r}
+### Frameshift vs In-frame Indels
+
+indels <- df %>%
+  filter(Variant_Type %in% c("INS", "DEL"))
+
+indel_class <- indels %>%
+  mutate(
+    Indel_Class = case_when(
+      Variant_Classification %in% c("Frame_Shift_Ins", "Frame_Shift_Del") ~ "Frameshift",
+      Variant_Classification %in% c("In_Frame_Ins", "In_Frame_Del") ~ "In-frame",
+      TRUE ~ "Other"
+    )
+  ) %>%
+  count(Indel_Class, name = "n_mutations") %>%
+  mutate(freq = n_mutations / sum(n_mutations) * 100)
+
+ggplot(indel_class, aes(
+  x = Indel_Class,
+  y = n_mutations,
+  fill = Indel_Class
+)) +
+  geom_bar(stat = "identity") +
+  labs(
+    title = "Frameshift vs In-frame Indels",
+    x = "Indel Class",
+    y = "Number of Mutations"
+  ) +
+  theme_minimal(base_size = 14) +
+  scale_fill_manual(values = c(
+    "Frameshift" = "red",
+    "In-frame" = "green",
+    "Other" = "grey"
+  ))
+```
+Interpretation: Frameshift indels are far more common than in-frame indels. This suggests strong disruption of coding sequences in PAAD tumors. In-frame indels occur less frequently and likely have milder functional effects. The plot highlights the dominance of frameshift events among indels.
+
+
+### 1.4
+```{r}
+# Extract mutation-level data from MAF object
+df <- maf@data
+
+# Count total mutations per patient
+tmb_df <- df %>%
+  count(Tumor_Sample_Barcode, name = "total_mutations")
+
+# Compute TMB as mutations per megabase (exome ≈ 38 Mb)
+tmb_df <- tmb_df %>%
+  mutate(TMB = total_mutations / 38)
+
+# Plot full TMB distribution including hypermutators
+ggplot(tmb_df, aes(x = TMB)) +
+  geom_histogram(bins = 30, fill = "blue", color = "black") +
+  labs(
+    title = "Tumor Mutational Burden (TMB) Distribution in PAAD",
+    x = "TMB (mutations per Mb)",
+    y = "Number of Patients"
+  ) +
+  theme_minimal(base_size = 14)
+```
+Interpretation: Most PAAD patients show very low TMB values clustered around 0–1 mut/Mb. Only one patient displays an extremely high TMB, representing a hypermutator phenotype. This confirms that PAAD is a low-mutation cancer type with rare hypermutated cases.
+
+
+```{r}
+# Identify hypermutators (>10 mut/Mb according to literature)
+hypermutators <- tmb_df %>%
+  filter(TMB > 10)
+
+# Count number of hypermutators
+n_hyper <- nrow(hypermutators)
+
+# Count total number of patients
+n_total <- nrow(tmb_df)
+
+# Compute proportion of hypermutators
+prop_hyper <- n_hyper / n_total
+
+# Print proportion
+prop_hyper
+
+# Perform proportion test (null hypothesis: 5% hypermutators expected)
+prop.test(
+  x = n_hyper,
+  n = n_total,
+  p = 0.05,
+  alternative = "greater"
+)
+
+# Remove hypermutators (>10 mut/Mb)
+tmb_df_filtered <- tmb_df %>%
+  filter(TMB <= 10)
+
+# Plot TMB distribution excluding hypermutators
+ggplot(tmb_df_filtered, aes(x = TMB)) +
+  geom_histogram(bins = 30, fill = "blue", color = "black") +
+  labs(
+    title = "Tumor Mutational Burden (TMB) Distribution in PAAD (excluding hypermutators)",
+    x = "TMB (mutations per Mb)",
+    y = "Number of Patients"
+  ) +
+  theme_minimal(base_size = 14)
+```
+Interpretation: After removing hypermutators, the TMB distribution becomes tightly concentrated around 0.5–1 mut/Mb. This confirms that the cohort is uniformly low-mutated and that the extreme value was an outlier. The filtered distribution reflects the typical mutational landscape of PAAD.
+
+### 1.5
+```{r}
+# Build the 96‑trinucleotide mutation matrix
+tnm <- trinucleotideMatrix(
+  maf = maf,
+  ref_genome = "BSgenome.Hsapiens.UCSC.hg38"
+)
+
+# Extract the 96 x N mutation matrix
+mut_mat <- t(tnm$nmf_matrix)
+
+# Load COSMIC v3.3.1 SBS signatures (GRCh38)
+cosmic <- read.table(
+  "COSMIC_v3.3.1_SBS_GRCh38.txt",
+  header = TRUE,
+  sep = "\t",
+  check.names = FALSE,
+  stringsAsFactors = FALSE
+)
+
+# Set rownames to the 96 mutation contexts
+rownames(cosmic) <- cosmic$Type
+
+# Identify shared trinucleotide contexts
+common_ctx <- intersect(rownames(mut_mat), cosmic$Type)
+
+# Stop if context mismatch occurs
+if (length(common_ctx) != 96) {
+  stop(paste("Context mismatch:", length(common_ctx), "of 96 contexts found."))
+}
+
+# Subset mutation matrix to shared contexts
+mut_mat_sub <- mut_mat[common_ctx, , drop = FALSE]
+
+# Subset COSMIC signatures to shared contexts
+cosmic_sub <- cosmic[match(common_ctx, cosmic$Type), -1, drop = FALSE]
+
+# Convert COSMIC matrix to numeric
+cosmic_sub <- as.matrix(cosmic_sub)
+mode(cosmic_sub) <- "numeric"
+rownames(cosmic_sub) <- common_ctx
+
+# Fit mutation matrix to COSMIC signatures
+fit_res <- fit_to_signatures(mut_mat_sub, cosmic_sub)
+
+# Extract signature exposures
+exposure <- fit_res$contribution
+
+# Extract reconstructed mutation matrix
+reconstructed <- fit_res$reconstructed
+
+# Select biologically relevant PAAD signatures
+sig_interest <- c("SBS1", "SBS2", "SBS13", "SBS4", "SBS6", "SBS15", "SBS20")
+
+# Keep only signatures present in exposure matrix
+sig_interest <- sig_interest[sig_interest %in% rownames(exposure)]
+
+# Subset exposure matrix
+exposure_sub <- exposure[sig_interest, , drop = FALSE]
+
+# Transpose exposure matrix so rows = patients
+exp_t <- t(exposure_sub)
+
+# Set seed for reproducibility
+set.seed(123)
+
+# Define number of clusters
+k <- 3
+
+# Perform k-means clustering on z-scaled exposures
+km <- kmeans(scale(exp_t), centers = k)
+
+# Create dataframe linking patients to clusters
+cluster_assign <- data.frame(
+  Tumor_Sample_Barcode = rownames(exp_t),
+  SigCluster = factor(km$cluster)
+)
+
+# Extract clinical data from MAF
+clinical <- maf@clinical.data
+
+# Compute TMB using maftools
+tmb_df <- tmb(maf)
+
+# Merge clinical data with signature clusters and TMB
+clin_merged <- clinical %>%
+  inner_join(cluster_assign, by = "Tumor_Sample_Barcode") %>%
+  left_join(tmb_df, by = "Tumor_Sample_Barcode")
+
+# Perform appropriate statistical test depending on number of clusters
+if (nlevels(clin_merged$SigCluster) == 2) {
+  tmb_test <- wilcox.test(total_perMB ~ SigCluster, data = clin_merged)
+} else {
+  tmb_test <- kruskal.test(total_perMB ~ SigCluster, data = clin_merged)
+}
+
+# Print statistical test result
+tmb_test
+
+# Ensure cluster order matches heatmap rows
+cluster_assign <- cluster_assign[
+  match(rownames(exp_t), cluster_assign$Tumor_Sample_Barcode),
+]
+
+# Plot heatmap of signature exposures
+Heatmap(
+  scale(exp_t),
+  name = "Exposure (z)",
+  cluster_rows = TRUE,
+  cluster_columns = TRUE,
+  show_row_names = FALSE,
+  row_split = cluster_assign$SigCluster,
+  column_title = "COSMIC SBS Signature Exposures",
+  row_title = "Patients"
+)
+```
+Interpretation: Cluster 1 shows high exposure to SBS4, SBS13, and SBS2, associated with smoking-related mutagenesis and APOBEC activity. Cluster 2 is enriched for SBS20, indicating mismatch-repair deficiency. Cluster 3 shows strong contributions from SBS1, SBS6, and SBS15, reflecting spontaneous deamination. Overall, the heatmap reveals three biologically distinct mutational processes shaping PAAD tumors.
+
+### 1.6
+```{r}
+## Extract the mutation table from the MAF object
+mut_df <- maf@data
+
+## Keep only the columns actually needed
+mut_df <- mut_df[, c("Tumor_Sample_Barcode", "Hugo_Symbol")]
+
+## Build a patient × gene table counting mutations
+mut_table <- table(mut_df$Tumor_Sample_Barcode, mut_df$Hugo_Symbol)
+
+## Convert counts to a clean 0/1 mutation matrix
+mutation_matrix <- as.matrix(mut_table)
+mutation_matrix[mutation_matrix > 0] <- 1   # any mutation → 1
+
+## Cleaning row/column names
+rownames(mutation_matrix) <- rownames(mut_table)
+colnames(mutation_matrix) <- colnames(mut_table)
+```
+
+
+```{r}
+# Define the recurrent genes of interest
+recurrent_genes <- c("TTN", "KRAS", "SMAD4", "TP53", "CDKN2A")
+
+# Extract all gene names from the mutation matrix
+all_genes <- colnames(mutation_matrix)
+
+# Create an empty list to store raw Fisher test results
+coocc_results_raw <- list()
+
+# Initialize a counter to fill the results list
+k <- 1
+
+# Loop over every gene in the dataset
+for (gene in all_genes) {
+  
+  # Loop over each recurrent gene
+  for (rec_gene in recurrent_genes) {
+    
+    # Skip if both names are identical (avoid self-comparison)
+    if (gene == rec_gene) next
+    
+    # Extract mutation vectors for the gene and the recurrent gene
+    x <- mutation_matrix[, gene]
+    y <- mutation_matrix[, rec_gene]
+    
+    # Build a 2×2 contingency table of mutation presence/absence
+    contingency <- table(x, y)
+    
+    # Perform Fisher's Exact Test
+    fisher_res <- fisher.test(contingency)
+    
+    # Store the results in a small data frame
+    coocc_results_raw[[k]] <- data.frame(
+      gene = gene,
+      recurrent_gene = rec_gene,
+      p_value = fisher_res$p.value,
+      odds_ratio = fisher_res$estimate
+    )
+    
+    # Increase the counter for the next comparison
+    k <- k + 1
+  }
+}
+
+# Combine all individual results into one large data frame
+coocc_results_fdr <- do.call(rbind, coocc_results_raw)
+
+# Apply Benjamini–Hochberg FDR correction
+coocc_results_fdr$FDR <- p.adjust(coocc_results_fdr$p_value, method = "BH")
+
+# Classify each gene pair based on the odds ratio:
+# >1 = co-occurrence, <1 = mutual exclusivity
+coocc_results_fdr$pattern <- ifelse(
+  coocc_results_fdr$odds_ratio > 1,
+  "co-occurrence",
+  "mutual_exclusivity"
+)
+
+# Keep only statistically meaningful results (FDR < 0.05)
+coocc_results_filtered <- coocc_results_fdr[coocc_results_fdr$FDR < 0.05, ]
+
+# Sort the final results by FDR significance
+coocc_results_final <- coocc_results_filtered[order(coocc_results_filtered$FDR), ]
+```
+
+```{r}
+# Count mutations per gene
+gene_counts <- table(maf_data$Hugo_Symbol)
+
+# Sort descending
+gene_counts_sorted <- sort(gene_counts, decreasing = TRUE)
+
+# Select top 30 recurrent genes
+top30_genes <- names(gene_counts_sorted)[1:30]
+
+# Extract all gene names from the mutation matrix
+all_genes_full <- colnames(mutation_matrix)
+
+# Create an empty list to store raw Fisher test results
+coocc_top30_raw <- list()
+
+# Initialize a counter
+m <- 1
+
+# Loop over each of the top 30 recurrent genes
+for (rec_gene in top30_genes) {
+  
+  # Loop over every gene in the dataset
+  for (gene in all_genes_full) {
+    
+    # Skip self-comparisons
+    if (gene == rec_gene) next
+    
+    # Extract mutation vectors
+    x <- mutation_matrix[, rec_gene]
+    y <- mutation_matrix[, gene]
+    
+    # Build contingency table
+    contingency <- table(x, y)
+    
+    # Perform Fisher's Exact Test
+    fisher_res <- fisher.test(contingency)
+    
+    # Store results
+    coocc_top30_raw[[m]] <- data.frame(
+      recurrent_gene = rec_gene,
+      partner_gene = gene,
+      p_value = fisher_res$p.value,
+      odds_ratio = fisher_res$estimate
+    )
+    
+    m <- m + 1
+  }
+}
+
+# Combine into one data frame
+coocc_top30_df <- do.call(rbind, coocc_top30_raw)
+
+# FDR correction
+coocc_top30_df$FDR <- p.adjust(coocc_top30_df$p_value, method = "BH")
+
+# Classify patterns
+coocc_top30_df$pattern <- ifelse(
+  coocc_top30_df$odds_ratio > 1,
+  "co-occurrence",
+  "mutual_exclusivity"
+)
+
+# Filter significant results
+coocc_top30_sig <- coocc_top30_df[coocc_top30_df$FDR < 0.05, ]
+
+# Sort by significance
+coocc_top30_final <- coocc_top30_sig[order(coocc_top30_sig$FDR), ]
+
+# Print the result
+print(coocc_top30_final)
+```
+Interpretation: KRAS and TP53 show a highly significant co‑occurrence, indicating that tumors harboring KRAS mutations are much more likely to also carry TP53 mutations. This strong association reflects the typical mutational trajectory of PAAD, where KRAS acts as an initiating driver and TP53 loss frequently follows during tumor progression.
+
+### 1.7
+```{r}
+## Extract the mutation table from the MAF object
+mut_df <- maf@data
+
+## Keep only the columns actually needed
+mut_df <- mut_df[, c("Tumor_Sample_Barcode", "Hugo_Symbol")]
+
+## Build a patient × gene table counting mutations
+mut_table <- table(mut_df$Tumor_Sample_Barcode, mut_df$Hugo_Symbol)
+
+## Convert counts to a clean 0/1 mutation matrix
+mutation_matrix <- as.matrix(mut_table)
+mutation_matrix[mutation_matrix > 0] <- 1   # any mutation → 1
+
+## Cleaning row/column names
+rownames(mutation_matrix) <- rownames(mut_table)
+colnames(mutation_matrix) <- colnames(mut_table)
+```
+
+```{r}
+## Get all human KEGG pathways
+kegg_pathways <- keggList("pathway", "hsa")
+
+# Convert to a clean data frame
+kegg_pathways_df <- data.frame(
+  pathway_id = names(kegg_pathways),
+  pathway_name = as.character(kegg_pathways),
+  stringsAsFactors = FALSE
+)
+
+## For each pathway, fetch all member genes
+pathway_list <- lapply(kegg_pathways_df$pathway_id, function(pid) {
+  keggGet(pid)[[1]]$GENE
+})
+
+## Convert KEGG gene entries into HGNC symbols
+# KEGG returns: c("1234", "TP53", "5678", "BRCA1", ...)
+# → even positions = gene symbols
+
+extract_symbols <- function(gene_vector) {
+  if (is.null(gene_vector)) return(character(0))
+  gene_vector[seq(2, length(gene_vector), by = 2)]
+}
+
+gene_symbols <- lapply(pathway_list, extract_symbols)
+
+## Clean KEGG gene symbols
+clean_symbol <- function(x) {
+  # keep only the part before the semicolon
+  x <- sub(";.*", "", x)
+  # trim whitespace
+  x <- trimws(x)
+  return(x)
+}
+
+# Apply cleaning to all gene symbols
+gene_symbols_clean <- lapply(gene_symbols, clean_symbol)
+
+## Build pathway_df (pathway × gene)
+pathway_df <- data.frame(
+  pathway = rep(kegg_pathways_df$pathway_name, lengths(gene_symbols_clean)),
+  gene    = unlist(gene_symbols_clean),
+  stringsAsFactors = FALSE
+)
+
+# Clean pathway names
+pathway_df$pathway <- gsub(" - Homo sapiens \\(human\\)", "", pathway_df$pathway)
+```
+
+```{r}
+## Prepare pathway and patient identifiers
+pathways <- unique(pathway_df$pathway)
+patients  <- rownames(mutation_matrix)
+
+# Create an empty matrix: pathways × patients
+pathway_matrix <- matrix(
+  0,
+  nrow = length(pathways),
+  ncol = length(patients),
+  dimnames = list(pathways, patients)
+)
+
+## Mark a pathway as "altered" if ANY gene in that pathway is mutated in a patient
+for (pw in pathways) {
+  
+  # All genes belonging to this pathway
+  pw_genes <- pathway_df$gene[pathway_df$pathway == pw]
+  
+  # Only keep genes that actually exist in the mutation matrix
+  pw_genes <- intersect(pw_genes, colnames(mutation_matrix))
+  if (length(pw_genes) == 0) next
+  
+  # Subset mutation matrix to pathway genes
+  sub <- mutation_matrix[, pw_genes, drop = FALSE]
+  
+  # A patient is "altered" if at least one gene is mutated
+  altered <- as.integer(rowSums(sub) > 0)
+  
+  pathway_matrix[pw, ] <- altered
+}
+
+# compute frequency of pathway alteration
+pathway_freq <- rowMeans(pathway_matrix)
+
+# keep only the top 20 most altered pathways
+top_n <- 20
+top_pathways <- names(sort(pathway_freq, decreasing = TRUE))[1:top_n]
+
+pathway_matrix_top <- pathway_matrix[top_pathways, ]
+
+# Defining Colors
+col_fun <- c("0" = "white", "1" = "blue")
+
+# Show Heatmap
+Heatmap(
+  pathway_matrix_top,                 # Matrix used for the heatmap
+  name = "Altered",
+  col = col_fun,
+  cluster_rows = FALSE,
+  cluster_columns = FALSE,
+  show_row_names = TRUE,
+  show_column_names = TRUE,           # <-- Show patientnames
+  row_names_gp = gpar(fontsize = 10), # <-- size of y-axis font
+  column_names_gp = gpar(fontsize = 2, rot = 90),  # <-- size of x-axis font
+  heatmap_legend_param = list(
+    title = "Pathway altered",
+    at = c(0, 1),
+    labels = c("No", "Yes")
+  )
+)
+```
+Interpretation: The heatmap shows that several cancer‑related pathways are frequently altered across patients, with the highest rates observed in broad oncogenic programs such as Pathways in cancer, MAPK signaling, and PI3K‑Akt signaling. More specific pathways, including Pancreatic cancer, Apoptosis, and Proteoglycans in cancer, also show recurrent alterations, indicating shared molecular disruptions across tumors. In contrast, infection‑related pathways (e.g., HPV infection, HTLV‑1 infection) appear altered mainly because they contain genes commonly mutated in cancer, not because of true viral involvement. Overall, the pattern reflects widespread activation of canonical cancer pathways in PAAD.
+
+## Barplot of most mutated pathways
+```{r}
+# sort pathway frequency descending
+pathway_freq <- sort(pathway_freq, decreasing = TRUE)
+
+# shows only top 20 most mutated pathways
+top_n <- 20
+pathway_freq_top <- head(pathway_freq, top_n)
+
+# barplot
+par(mar = c(5, 20, 4, 2))  
+barplot(
+  pathway_freq_top,
+  horiz = TRUE,
+  las = 1,
+  col = "blue",
+  xlab = "Fraction of patients altered",
+  main = paste("Top", top_n, "most frequently altered pathways")
+)
+```
+
+
+### 1.8
+## Defining driver genes
+```{r}
+# Defines driver genes
+driver_genes <- c("SMAD4", "CDKN2A", "KRAS", "TP53")
+
+# Extracts the driver genes from the column they are listed in
+extract_driver_mutations <- function(df, column = "paper_Mutated.SMGs", genes = driver_genes) {
+  
+  # Split comma-separated mutation lists
+  smg_list <- lapply(df[[column]], function(x) {
+    if (is.na(x)) return(NA)
+    strsplit(x, ",\\s*")[[1]]
+  })
+  
+  # Create one binary mutation column per driver gene
+  for (g in genes) {
+    df[[paste0(g, "_mut")]] <- sapply(smg_list, function(x) {
+      if (all(is.na(x))) return(NA)
+      g %in% x
+    })
+  }
+  
+  return(df)
+}
+
+# Apply to the dataset
+combined_tpm_clin_df <- extract_driver_mutations(combined_tpm_clin_df)
+```
+
+## Categorical clinical variable vs TPM expression test
+```{r}
+# Fisher's Exact Test function
+fisher_test <- function(gene_mut, clinical_var) {
+  tab <- table(
+    Mutation = combined_tpm_clin_df[[gene_mut]],
+    Clinical = combined_tpm_clin_df[[clinical_var]]
+  )
+  fisher.test(tab)
+}
+
+# Barplot function for categorical variables
+plot_bar <- function(gene_mut, clinical_var) {
+  tab <- table(
+    combined_tpm_clin_df[[gene_mut]],
+    combined_tpm_clin_df[[clinical_var]]
+  )
+  barplot(
+    tab,
+    beside = TRUE,
+    col = c("blue", "red"),
+    main = paste(gene_mut, "vs", clinical_var),
+    xlab = clinical_var,
+    ylab = "Count"
+  )
+}
+
+
+# Running the previously determined functions for each of the categorical variables for all driver genes
+categorical_vars <- c("ajcc_pathologic_stage", "paper_Grade", "gender")
+driver_genes <- c("SMAD4_mut", "CDKN2A_mut", "KRAS_mut", "TP53_mut")
+
+for (gene in driver_genes) {
+  for (clin in categorical_vars) {
+    print(fisher_test(gene, clin))
+    plot_bar(gene, clin)
+  }
+}
+```
+
+
+## Continuous clinical variables vs TPM expression
+```{r}
+# Wilcoxon test for continuous variables
+wilcox_test <- function(gene_mut, clinical_var) {
+  wilcox.test(
+    combined_tpm_clin_df[[clinical_var]] ~ combined_tpm_clin_df[[gene_mut]]
+  )
+}
+
+# Boxplot for continuous variables
+plot_box_continuous <- function(gene_mut, clinical_var) {
+  boxplot(
+    combined_tpm_clin_df[[clinical_var]] ~ combined_tpm_clin_df[[gene_mut]],
+    col = c("blue", "red"),
+    main = paste(clinical_var, "vs", gene_mut),
+    xlab = gene_mut,
+    ylab = clinical_var
+  )
+}
+
+# Run previously defined functions
+for (gene in driver_genes) {
+  print(wilcox_test(gene, "age_at_diagnosis"))
+  plot_box_continuous(gene, "age_at_diagnosis")
+}
+```
+
+## Survival analysis based on TPM expression
+```{r}
+# Create OS_time and OS_event from days_to_death + vital_status
+combined_tpm_clin_df$OS_time <- combined_tpm_clin_df$days_to_death
+
+combined_tpm_clin_df$OS_event <- ifelse(
+  combined_tpm_clin_df$vital_status == "Dead", 1, 0
+)
+
+
+# Defining a function for a Kaplan Meier plot
+km_mut <- function(gene_mut) {
+  fit <- survfit(
+    Surv(OS_time, OS_event) ~ combined_tpm_clin_df[[gene_mut]],
+    data = combined_tpm_clin_df
+  )
+  
+  plot(
+    fit,
+    col = c("blue", "red"),
+    lwd = 2,
+    main = paste("Kaplan-Meier Curve for", gene_mut),
+    xlab = "Days",
+    ylab = "Survival Probability"
+  )
+  
+  legend(
+    "bottomleft",
+    legend = c("Wildtype", "Mutated"),
+    col = c("blue", "red"),
+    lwd = 2
+  )
+  
+  return(fit)
+}
+
+# Running both for all driver genes
+driver_genes <- c("SMAD4_mut", "CDKN2A_mut", "KRAS_mut", "TP53_mut")
+
+for (gene in driver_genes) {
+  print(km_mut(gene))
+}
+```
